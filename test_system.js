@@ -662,6 +662,123 @@ async function runTests() {
     assert(finOverview.data.periods.all.INR.net_profit_loss !== undefined, 'Net profit/loss calculated for INR');
 
     // ----------------------------------------------------
+    // TEST 9: CineFlow Creative Showcase & Portfolio Management
+    // ----------------------------------------------------
+    console.log('\n--- Test Group 9: CineFlow Creative Showcase & Portfolio Management ---');
+
+    // 1. Editor uploads a new portfolio entry
+    const newPortItem = await dispatchRequest('POST', '/api/portfolio', {
+      headers: { cookie: `token=${kshitizToken}` },
+      body: {
+        title: 'Cyberpunk Hyperlapse City Tour',
+        description: 'Dynamic neon color grade with seamless speed ramps and audio sound design',
+        category: 'Cinematic',
+        editing_style: 'Cinematic',
+        video_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+        thumbnail_url: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26',
+        tags: '4K, Speedramp, Tokyo, Grade',
+        software_used: 'DaVinci Resolve, Premiere Pro'
+      }
+    });
+    assert(newPortItem.status === 201 && newPortItem.data.item.approval_status === 'Pending Review', 'Editor submits portfolio entry (Status: Pending Review)');
+    const portItemId = newPortItem.data.item.id;
+
+    // 2. Client queries showcase - pending review item MUST NOT appear
+    const clientShowcasePre = await dispatchRequest('GET', '/api/portfolio', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    const foundPendingInClient = clientShowcasePre.data.items.find(i => i.id === portItemId);
+    assert(!foundPendingInClient, 'Client CANNOT see unapproved/pending portfolio submissions in Showcase');
+
+    // 3. Admin views portfolio submissions queue
+    const adminPortfolioView = await dispatchRequest('GET', '/api/portfolio', {
+      headers: { cookie: `token=${adminToken}` }
+    });
+    const adminFoundItem = adminPortfolioView.data.items.find(i => i.id === portItemId);
+    assert(adminFoundItem && adminFoundItem.editor_name === 'Kshitiz Singh', 'Admin can see submission and internal editor identity');
+
+    // 4. Admin approves the submission
+    const adminApprovePort = await dispatchRequest('PUT', `/api/portfolio/${portItemId}`, {
+      headers: { cookie: `token=${adminToken}` },
+      body: { approval_status: 'Approved' }
+    });
+    assert(adminApprovePort.status === 200 && adminApprovePort.data.item.approval_status === 'Approved', 'Admin approves portfolio submission for Creative Showcase');
+
+    // 5. Client views showcase - item now appears, and editor details are strictly sanitized
+    const clientShowcasePost = await dispatchRequest('GET', '/api/portfolio', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    const approvedInClient = clientShowcasePost.data.items.find(i => i.id === portItemId);
+    assert(approvedInClient && approvedInClient.title === 'Cyberpunk Hyperlapse City Tour', 'Approved item is now visible in Client Creative Showcase');
+    assert(approvedInClient.editor_id === undefined, 'STRICT PRIVACY: Client CANNOT see editor_id');
+    assert(approvedInClient.editor_name === undefined, 'STRICT PRIVACY: Client CANNOT see editor_name');
+    assert(approvedInClient.editor_email === undefined, 'STRICT PRIVACY: Client CANNOT see editor_email');
+    assert(approvedInClient.editor_phone === undefined, 'STRICT PRIVACY: Client CANNOT see editor_phone');
+    assert(approvedInClient.admin_review_notes === undefined, 'STRICT PRIVACY: Client CANNOT see admin_review_notes');
+
+    // 6. Client views single item details
+    const clientItemDetail = await dispatchRequest('GET', `/api/portfolio/${portItemId}`, {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(clientItemDetail.status === 200 && clientItemDetail.data.item.editor_name === undefined, 'Client accesses item details safely without leaking editor identities');
+
+    // 7. Client submits "Request Similar Editing"
+    const clientShowcaseReq = await dispatchRequest('POST', '/api/portfolio/requests', {
+      headers: { cookie: `token=${clientToken}` },
+      body: {
+        portfolio_item_id: portItemId,
+        title: 'Brand Launch 60s Reel in Cyberpunk Style',
+        description: 'Need exact speed ramp transitions and neon color grading for our headphone launch',
+        deadline: '2026-11-20',
+        additional_instructions: 'Export in 9:16 vertical and 16:9 widescreen formats',
+        reference_link: 'https://drive.google.com/drive/folders/brand-headphones-raw'
+      }
+    });
+    assert(clientShowcaseReq.status === 201 && clientShowcaseReq.data.request_id !== undefined, 'Client submits "Request Similar Editing" inquiry (Status: Pending Admin Review)');
+    const showcaseReqId = clientShowcaseReq.data.request_id;
+
+    // 8. Client views their own showcase requests
+    const clientReqsView = await dispatchRequest('GET', '/api/portfolio/requests', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    const clientReq = clientReqsView.data.requests.find(r => r.id === showcaseReqId);
+    assert(clientReq && clientReq.title.includes('Brand Launch 60s Reel'), 'Client retrieves own style inquiries');
+    assert(clientReq.editor_id === undefined, 'STRICT PRIVACY: Client cannot see editor_id on showcase request');
+
+    // 9. Admin views all showcase requests
+    const adminReqsView = await dispatchRequest('GET', '/api/portfolio/requests', {
+      headers: { cookie: `token=${adminToken}` }
+    });
+    const adminReq = adminReqsView.data.requests.find(r => r.id === showcaseReqId);
+    assert(adminReq && adminReq.client_name !== undefined, 'Admin sees client identity on inquiry');
+    assert(adminReq && adminReq.editor_id === 'u-editor-kshitiz' && adminReq.editor_name === 'Kshitiz Singh', 'Admin sees internal editor who produced the inspiration sample');
+
+    // 10. Admin updates inquiry status
+    const adminUpdateReq = await dispatchRequest('PUT', `/api/portfolio/requests/${showcaseReqId}`, {
+      headers: { cookie: `token=${adminToken}` },
+      body: {
+        status: 'Contacted',
+        admin_notes: 'Reached out to client in chat to quote package.'
+      }
+    });
+    assert(adminUpdateReq.status === 200, 'Admin updates showcase request status to Contacted');
+
+    // 11. Editor edits own submission -> resets to Pending Review
+    const editorEditItem = await dispatchRequest('PUT', `/api/portfolio/${portItemId}`, {
+      headers: { cookie: `token=${kshitizToken}` },
+      body: {
+        title: 'Cyberpunk Tokyo Hyperlapse (Updated 4K Export)'
+      }
+    });
+    assert(editorEditItem.status === 200 && editorEditItem.data.item.approval_status === 'Pending Review', 'Editor edit automatically resets status to Pending Review for re-moderation');
+
+    // 12. Editor deletes own portfolio entry
+    const editorDeleteItem = await dispatchRequest('DELETE', `/api/portfolio/${portItemId}`, {
+      headers: { cookie: `token=${kshitizToken}` }
+    });
+    assert(editorDeleteItem.status === 200, 'Editor can delete their own portfolio item');
+
+    // ----------------------------------------------------
     // SUMMARY
     // ----------------------------------------------------
     console.log('\n====================================================');

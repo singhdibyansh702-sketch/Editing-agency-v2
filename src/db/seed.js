@@ -116,6 +116,90 @@ async function seedDatabase(force = false, isTest = false) {
       );
     }
 
+    // 6. Ensure default CineFlow Creative Showcase samples are provisioned
+    const [existingPortfolio] = await db.query('SELECT COUNT(*) as count FROM portfolio_items');
+    const portCount = existingPortfolio && existingPortfolio[0] ? (existingPortfolio[0].count || 0) : 0;
+    if (portCount === 0) {
+      const showcaseSamples = [
+        [
+          'port-tokyo-cinematic',
+          kshitizId,
+          'Tokyo Nights: Cinematic Travel Visuals',
+          'High-contrast teal & orange color grading, seamless speed ramps, sound design with atmospheric urban foley, and cinematic anamorphic framing.',
+          'Cinematic',
+          'Cinematic',
+          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+          'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=800&q=80',
+          '4K, Color Grade, Sound Design, Travel, Transitions',
+          'Premiere Pro, DaVinci Resolve',
+          'Approved'
+        ],
+        [
+          'port-tech-explainer',
+          kshitizId,
+          'Tech & AI Deep-Dive Video Explainer',
+          'High-retention YouTube editing with kinetic typography, custom motion graphics callouts, paper tear textures, and sound design pacing.',
+          'YouTube',
+          'Fast-paced',
+          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+          'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80',
+          'Explainer, Motion Graphics, YouTube, Sound Effects',
+          'After Effects, Premiere Pro',
+          'Approved'
+        ],
+        [
+          'port-viral-reels',
+          demo1Id,
+          'Viral High-Retention Vertical Short',
+          '9:16 vertical edit with animated word-by-word subtitles, zoom punches, pop-up graphics, and beat-matched cuts designed for maximum watch time.',
+          'Instagram Reels',
+          'Subtitles and Captions',
+          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+          'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=800&q=80',
+          'Reels, TikTok, Viral, Captions, 9:16',
+          'CapCut, Premiere Pro',
+          'Approved'
+        ],
+        [
+          'port-founder-documentary',
+          kshitizId,
+          'Origin Story: Building from 0 to 1',
+          'Story-driven documentary editing with archival b-roll pacing, cinematic score mixing, sound mastering (-14 LUFS), and subtle film grain emulation.',
+          'Documentary',
+          'Storytelling',
+          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+          'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=800&q=80',
+          'Documentary, Narrative, Color Grade, Audio Mix',
+          'DaVinci Resolve, Premiere Pro',
+          'Approved'
+        ],
+        [
+          'port-ecommerce-commercial',
+          demo1Id,
+          'Apex Performance Apparel Launch Ad',
+          'Punchy 30-second commercial with 3D product tracking, kinetic typography, dynamic sound design, and CTA bumper.',
+          'Advertisement',
+          'Commercial',
+          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
+          'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80',
+          'Commercial, Ad, Motion Design, Color Grading',
+          'After Effects, DaVinci Resolve',
+          'Approved'
+        ]
+      ];
+
+      for (const s of showcaseSamples) {
+        await db.query(
+          `INSERT INTO portfolio_items (
+            id, editor_id, title, description, category, editing_style,
+            video_url, thumbnail_url, tags, software_used, approval_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          s
+        );
+      }
+      console.log('[Seed] Default CineFlow Creative Showcase samples provisioned.');
+    }
+
     // If not in automated test mode, stop here: production stays clean!
     if (!isTest) {
       console.log('[Seed] Production database ready. All accounts synchronized.');

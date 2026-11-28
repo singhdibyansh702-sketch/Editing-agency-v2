@@ -258,6 +258,106 @@ async function migrateSchema() {
   try {
     await query(`CREATE INDEX IF NOT EXISTS idx_payments_status ON payments (status)`);
   } catch {}
+
+  // CineFlow Creative Showcase Tables Migration
+  const isMysql = activeDbType === 'mysql';
+
+  const createPortfolioTable = isMysql
+    ? `CREATE TABLE IF NOT EXISTS \`portfolio_items\` (
+        \`id\` VARCHAR(64) NOT NULL,
+        \`editor_id\` VARCHAR(64) NOT NULL,
+        \`title\` VARCHAR(255) NOT NULL,
+        \`description\` TEXT NULL,
+        \`category\` VARCHAR(64) NOT NULL,
+        \`editing_style\` VARCHAR(64) NOT NULL,
+        \`video_url\` TEXT NOT NULL,
+        \`video_storage_path\` VARCHAR(512) NULL,
+        \`thumbnail_url\` TEXT NULL,
+        \`tags\` VARCHAR(512) NULL,
+        \`software_used\` VARCHAR(255) NULL,
+        \`approval_status\` VARCHAR(32) NOT NULL DEFAULT 'Pending Review',
+        \`admin_review_notes\` TEXT NULL,
+        \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (\`id\`),
+        INDEX \`idx_portfolio_editor\` (\`editor_id\`),
+        INDEX \`idx_portfolio_status\` (\`approval_status\`),
+        INDEX \`idx_portfolio_category\` (\`category\`),
+        INDEX \`idx_portfolio_style\` (\`editing_style\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`
+    : `CREATE TABLE IF NOT EXISTS \`portfolio_items\` (
+        \`id\` TEXT PRIMARY KEY,
+        \`editor_id\` TEXT NOT NULL,
+        \`title\` TEXT NOT NULL,
+        \`description\` TEXT DEFAULT NULL,
+        \`category\` TEXT NOT NULL,
+        \`editing_style\` TEXT NOT NULL,
+        \`video_url\` TEXT NOT NULL,
+        \`video_storage_path\` TEXT DEFAULT NULL,
+        \`thumbnail_url\` TEXT DEFAULT NULL,
+        \`tags\` TEXT DEFAULT NULL,
+        \`software_used\` TEXT DEFAULT NULL,
+        \`approval_status\` TEXT NOT NULL DEFAULT 'Pending Review',
+        \`admin_review_notes\` TEXT DEFAULT NULL,
+        \`created_at\` TEXT NOT NULL DEFAULT (datetime('now')),
+        \`updated_at\` TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (\`editor_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE
+      );`;
+
+  const createShowcaseRequestsTable = isMysql
+    ? `CREATE TABLE IF NOT EXISTS \`showcase_requests\` (
+        \`id\` VARCHAR(64) NOT NULL,
+        \`client_id\` VARCHAR(64) NOT NULL,
+        \`portfolio_item_id\` VARCHAR(64) NOT NULL,
+        \`title\` VARCHAR(255) NOT NULL,
+        \`description\` TEXT NOT NULL,
+        \`deadline\` VARCHAR(64) NULL,
+        \`additional_instructions\` TEXT NULL,
+        \`reference_link\` TEXT NULL,
+        \`status\` VARCHAR(64) NOT NULL DEFAULT 'Pending Admin Review',
+        \`converted_project_id\` VARCHAR(64) NULL,
+        \`admin_notes\` TEXT NULL,
+        \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (\`id\`),
+        INDEX \`idx_showcase_client\` (\`client_id\`),
+        INDEX \`idx_showcase_portfolio\` (\`portfolio_item_id\`),
+        INDEX \`idx_showcase_status\` (\`status\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`
+    : `CREATE TABLE IF NOT EXISTS \`showcase_requests\` (
+        \`id\` TEXT PRIMARY KEY,
+        \`client_id\` TEXT NOT NULL,
+        \`portfolio_item_id\` TEXT NOT NULL,
+        \`title\` TEXT NOT NULL,
+        \`description\` TEXT NOT NULL,
+        \`deadline\` TEXT DEFAULT NULL,
+        \`additional_instructions\` TEXT DEFAULT NULL,
+        \`reference_link\` TEXT DEFAULT NULL,
+        \`status\` TEXT NOT NULL DEFAULT 'Pending Admin Review',
+        \`converted_project_id\` TEXT DEFAULT NULL,
+        \`admin_notes\` TEXT DEFAULT NULL,
+        \`created_at\` TEXT NOT NULL DEFAULT (datetime('now')),
+        \`updated_at\` TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (\`client_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE,
+        FOREIGN KEY (\`portfolio_item_id\`) REFERENCES \`portfolio_items\` (\`id\`) ON DELETE CASCADE,
+        FOREIGN KEY (\`converted_project_id\`) REFERENCES \`projects\` (\`id\`) ON DELETE SET NULL
+      );`;
+
+  try {
+    await query(createPortfolioTable);
+    await query(createShowcaseRequestsTable);
+    if (!isMysql) {
+      await query(`CREATE INDEX IF NOT EXISTS idx_portfolio_editor ON portfolio_items (editor_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_portfolio_status ON portfolio_items (approval_status)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_portfolio_category ON portfolio_items (category)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_portfolio_style ON portfolio_items (editing_style)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_showcase_client ON showcase_requests (client_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_showcase_portfolio ON showcase_requests (portfolio_item_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_showcase_status ON showcase_requests (status)`);
+    }
+  } catch (err) {
+    console.warn('[DB] Showcase table migration warning:', err.message);
+  }
 }
 
 /**

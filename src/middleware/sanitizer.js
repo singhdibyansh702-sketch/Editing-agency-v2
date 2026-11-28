@@ -98,11 +98,66 @@ function sanitizePayments(payments, viewerRole) {
     .filter(Boolean);
 }
 
+function sanitizePortfolioItem(item, viewerRole) {
+  if (!item) return null;
+  const p = { ...item };
+
+  if (viewerRole === 'CLIENT') {
+    // Strictly erase all editor identities, IDs, contact details, internal notes, and server paths
+    delete p.editor_id;
+    delete p.editor_name;
+    delete p.editor_email;
+    delete p.editor_phone;
+    delete p.editor_portfolio;
+    delete p.admin_review_notes;
+    delete p.video_storage_path;
+    delete p.internal_notes;
+  } else if (viewerRole === 'EDITOR') {
+    delete p.video_storage_path;
+  }
+  return p;
+}
+
+function sanitizePortfolioItems(items, viewerRole) {
+  if (!Array.isArray(items)) return [];
+  return items.map(i => sanitizePortfolioItem(i, viewerRole)).filter(Boolean);
+}
+
+function sanitizeShowcaseRequest(req, viewerRole) {
+  if (!req) return null;
+  const r = { ...req };
+
+  if (viewerRole === 'CLIENT') {
+    // Client must never see editor identity or internal admin notes
+    delete r.editor_id;
+    delete r.editor_name;
+    delete r.editor_email;
+    delete r.editor_phone;
+    delete r.admin_notes;
+  } else if (viewerRole === 'EDITOR') {
+    // Editor must not see client details or direct contact info
+    delete r.client_name;
+    delete r.client_email;
+    delete r.client_phone;
+    delete r.client_company;
+  }
+  return r;
+}
+
+function sanitizeShowcaseRequests(requests, viewerRole) {
+  if (!Array.isArray(requests)) return [];
+  return requests.map(r => sanitizeShowcaseRequest(r, viewerRole)).filter(Boolean);
+}
+
 module.exports = {
   sanitizeUser,
   sanitizeProject,
   sanitizeProjects,
   sanitizePayment,
-  sanitizePayments
+  sanitizePayments,
+  sanitizePortfolioItem,
+  sanitizePortfolioItems,
+  sanitizeShowcaseRequest,
+  sanitizeShowcaseRequests
 };
 

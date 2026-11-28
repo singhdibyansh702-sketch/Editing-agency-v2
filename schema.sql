@@ -174,3 +174,53 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
   CONSTRAINT `fk_audit_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Table 10: portfolio_items (CineFlow Creative Showcase)
+CREATE TABLE IF NOT EXISTS `portfolio_items` (
+  `id` VARCHAR(64) NOT NULL,
+  `editor_id` VARCHAR(64) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `description` TEXT NULL,
+  `category` VARCHAR(64) NOT NULL,
+  `editing_style` VARCHAR(64) NOT NULL,
+  `video_url` TEXT NOT NULL,
+  `video_storage_path` VARCHAR(512) NULL,
+  `thumbnail_url` TEXT NULL,
+  `tags` VARCHAR(512) NULL,
+  `software_used` VARCHAR(255) NULL,
+  `approval_status` VARCHAR(32) NOT NULL DEFAULT 'Pending Review',
+  `admin_review_notes` TEXT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_portfolio_editor` (`editor_id`),
+  INDEX `idx_portfolio_status` (`approval_status`),
+  INDEX `idx_portfolio_category` (`category`),
+  INDEX `idx_portfolio_style` (`editing_style`),
+  CONSTRAINT `fk_portfolio_editor` FOREIGN KEY (`editor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table 11: showcase_requests
+CREATE TABLE IF NOT EXISTS `showcase_requests` (
+  `id` VARCHAR(64) NOT NULL,
+  `client_id` VARCHAR(64) NOT NULL,
+  `portfolio_item_id` VARCHAR(64) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `description` TEXT NOT NULL,
+  `deadline` VARCHAR(64) NULL,
+  `additional_instructions` TEXT NULL,
+  `reference_link` TEXT NULL,
+  `status` VARCHAR(64) NOT NULL DEFAULT 'Pending Admin Review',
+  `converted_project_id` VARCHAR(64) NULL,
+  `admin_notes` TEXT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_showcase_client` (`client_id`),
+  INDEX `idx_showcase_portfolio` (`portfolio_item_id`),
+  INDEX `idx_showcase_status` (`status`),
+  CONSTRAINT `fk_showcase_client` FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_showcase_portfolio` FOREIGN KEY (`portfolio_item_id`) REFERENCES `portfolio_items` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_showcase_project` FOREIGN KEY (`converted_project_id`) REFERENCES `projects` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+

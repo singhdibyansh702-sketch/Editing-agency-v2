@@ -149,6 +149,7 @@ const App = {
       items = [
         { route: 'overview', icon: 'layout-dashboard', label: 'Command Center' },
         { route: 'projects', icon: 'film', label: 'Project Pipeline' },
+        { route: 'portfolio', icon: 'layers', label: 'Portfolio Management' },
         { route: 'clients', icon: 'users', label: 'Clients Roster' },
         { route: 'editors', icon: 'scissors', label: 'Editors Roster' },
         { route: 'finance', icon: 'wallet', label: 'Finances & Ledger' },
@@ -159,12 +160,14 @@ const App = {
     } else if (user.role === 'EDITOR') {
       items = [
         { route: 'overview', icon: 'scissors', label: 'Production Hub' },
+        { route: 'portfolio', icon: 'film', label: 'My Portfolio' },
         { route: 'chat', icon: 'message-square', label: 'Agency Chat' },
         { route: 'inspector', icon: 'activity', label: 'Video Inspector' },
       ];
     } else if (user.role === 'CLIENT') {
       items = [
         { route: 'overview', icon: 'video', label: 'My Video Orders' },
+        { route: 'showcase', icon: 'compass', label: 'Explore Showcase' },
         { route: 'chat', icon: 'message-square', label: 'Admin Chat' },
         { route: 'inspector', icon: 'activity', label: 'Video Inspector' },
       ];
@@ -240,6 +243,12 @@ const App = {
       if (role === 'ADMIN') AdminPortal.renderProjects(mainContainer);
       else if (role === 'EDITOR') EditorPortal.renderOverview(mainContainer);
       else if (role === 'CLIENT') ClientPortal.renderOverview(mainContainer);
+    } else if (hash === 'showcase') {
+      ShowcasePortal.render(mainContainer);
+    } else if (hash === 'portfolio') {
+      if (role === 'ADMIN') ShowcasePortal.renderAdmin(mainContainer);
+      else if (role === 'EDITOR') ShowcasePortal.renderEditor(mainContainer);
+      else ShowcasePortal.render(mainContainer);
     } else if (hash === 'clients' && role === 'ADMIN') {
       AdminPortal.renderClients(mainContainer);
     } else if (hash === 'editors' && role === 'ADMIN') {

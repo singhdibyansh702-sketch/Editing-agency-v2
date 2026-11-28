@@ -159,3 +159,52 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 CREATE INDEX IF NOT EXISTS `idx_audit_user` ON `audit_logs` (`user_id`);
 CREATE INDEX IF NOT EXISTS `idx_audit_action` ON `audit_logs` (`action`);
 
+-- CineFlow Creative Showcase Tables
+CREATE TABLE IF NOT EXISTS `portfolio_items` (
+  `id` TEXT PRIMARY KEY,
+  `editor_id` TEXT NOT NULL,
+  `title` TEXT NOT NULL,
+  `description` TEXT DEFAULT NULL,
+  `category` TEXT NOT NULL,
+  `editing_style` TEXT NOT NULL,
+  `video_url` TEXT NOT NULL,
+  `video_storage_path` TEXT DEFAULT NULL,
+  `thumbnail_url` TEXT DEFAULT NULL,
+  `tags` TEXT DEFAULT NULL,
+  `software_used` TEXT DEFAULT NULL,
+  `approval_status` TEXT NOT NULL DEFAULT 'Pending Review',
+  `admin_review_notes` TEXT DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  `updated_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`editor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS `idx_portfolio_editor` ON `portfolio_items` (`editor_id`);
+CREATE INDEX IF NOT EXISTS `idx_portfolio_status` ON `portfolio_items` (`approval_status`);
+CREATE INDEX IF NOT EXISTS `idx_portfolio_category` ON `portfolio_items` (`category`);
+CREATE INDEX IF NOT EXISTS `idx_portfolio_style` ON `portfolio_items` (`editing_style`);
+
+CREATE TABLE IF NOT EXISTS `showcase_requests` (
+  `id` TEXT PRIMARY KEY,
+  `client_id` TEXT NOT NULL,
+  `portfolio_item_id` TEXT NOT NULL,
+  `title` TEXT NOT NULL,
+  `description` TEXT NOT NULL,
+  `deadline` TEXT DEFAULT NULL,
+  `additional_instructions` TEXT DEFAULT NULL,
+  `reference_link` TEXT DEFAULT NULL,
+  `status` TEXT NOT NULL DEFAULT 'Pending Admin Review',
+  `converted_project_id` TEXT DEFAULT NULL,
+  `admin_notes` TEXT DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  `updated_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`portfolio_item_id`) REFERENCES `portfolio_items` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`converted_project_id`) REFERENCES `projects` (`id`) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS `idx_showcase_client` ON `showcase_requests` (`client_id`);
+CREATE INDEX IF NOT EXISTS `idx_showcase_portfolio` ON `showcase_requests` (`portfolio_item_id`);
+CREATE INDEX IF NOT EXISTS `idx_showcase_status` ON `showcase_requests` (`status`);
+
+
