@@ -42,19 +42,19 @@
 }
 
 [data-theme="dark"] {
-  /* Color Palette - Dark Theme */
-  --bg-primary: #090d16;
-  --bg-secondary: #0f172a;
-  --bg-tertiary: #1e293b;
-  --bg-card: #131c31;
-  --bg-card-hover: #192540;
-  --border-color: #1e293b;
-  --border-subtle: #172033;
+  /* Color Palette - True Dark / Jet Black Studio Theme */
+  --bg-primary: #000000;
+  --bg-secondary: #0c0c0e;
+  --bg-tertiary: #161618;
+  --bg-card: #111113;
+  --bg-card-hover: #19191c;
+  --border-color: #232326;
+  --border-subtle: #18181b;
   
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-inverted: #0f172a;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-inverted: #000000;
   
   --accent-primary: #3b82f6;
   --accent-primary-hover: #60a5fa;
@@ -64,10 +64,10 @@
   --accent-danger: #f87171;
   --accent-info: #38bdf8;
 
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.7);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.7);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.8);
 }
 
 /* Base Resets */
@@ -222,8 +222,9 @@ button {
 }
 
 [data-theme="dark"] .nav-item.active {
-  background-color: rgba(59, 130, 246, 0.15);
-  color: var(--accent-primary);
+  background-color: #1a1a1e;
+  color: #ffffff;
+  border: 1px solid #27272a;
 }
 
 .nav-item .nav-badge,
@@ -477,6 +478,10 @@ button {
 
 .card:hover {
   border-color: rgba(37, 99, 235, 0.25);
+}
+
+[data-theme="dark"] .card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .card-header {
@@ -1545,7 +1550,7 @@ body.login-mode .content-body {
   font-size: 0.72rem;
   font-weight: 700;
   border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(12, 12, 14, 0.85);
   color: #f8fafc;
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.15);

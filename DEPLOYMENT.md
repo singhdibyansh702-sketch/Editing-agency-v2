@@ -155,4 +155,3 @@ Run the entire stack (Node.js app + MySQL 8.0) in a single command on any Docker
 docker-compose up -d --build
 ```
 The application will launch on port 5000 with a connected MySQL 8.0 container initialized from `schema.sql`.
-
