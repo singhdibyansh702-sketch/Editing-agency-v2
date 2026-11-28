@@ -117,9 +117,10 @@ async function seedDatabase(force = false, isTest = false) {
     }
 
     // 6. Ensure default CineFlow Creative Showcase samples are provisioned
-    const [existingPortfolio] = await db.query('SELECT COUNT(*) as count FROM portfolio_items');
-    const portCount = existingPortfolio && existingPortfolio[0] ? (existingPortfolio[0].count || 0) : 0;
-    if (portCount === 0) {
+    try {
+      const [existingPortfolio] = await db.query('SELECT COUNT(*) as count FROM portfolio_items');
+      const portCount = existingPortfolio && existingPortfolio[0] ? (existingPortfolio[0].count || 0) : 0;
+      if (portCount === 0) {
       const showcaseSamples = [
         [
           'port-tokyo-cinematic',
@@ -199,6 +200,9 @@ async function seedDatabase(force = false, isTest = false) {
       }
       console.log('[Seed] Default CineFlow Creative Showcase samples provisioned.');
     }
+  } catch (portErr) {
+    console.warn('[Seed] Warning during showcase provisioning:', portErr.message);
+  }
 
     // If not in automated test mode, stop here: production stays clean!
     if (!isTest) {

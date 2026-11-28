@@ -179,6 +179,9 @@ async function initDatabase() {
             }
           }
         }
+
+        // Apply schema migrations (new tables & columns) on MySQL
+        await migrateSchema();
         return;
       }
     } catch (mysqlErr) {
