@@ -778,6 +778,211 @@ async function runTests() {
     });
     assert(editorDeleteItem.status === 200, 'Editor can delete their own portfolio item');
 
+    // ====================================================
+    // TEST GROUP 10: Multi-Service Agency Architecture & Service Catalogue
+    // ====================================================
+    console.log('\n--- Test Group 10: Multi-Service Agency Architecture & Deliverables ---');
+
+    // 1. Client fetches active services catalogue
+    const servicesRes = await dispatchRequest('GET', '/api/services', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(servicesRes.status === 200 && Array.isArray(servicesRes.data.services), 'Client retrieves service catalogue');
+    const catalogCodes = servicesRes.data.services.map(s => s.code);
+    assert(catalogCodes.includes('VIDEO_EDITING') && catalogCodes.includes('WEBSITE_DEV') && catalogCodes.includes('THUMBNAIL_DESIGN') && catalogCodes.includes('SOCIAL_MEDIA'), 'Catalogue contains all 4 service disciplines');
+    const webService = servicesRes.data.services.find(s => s.code === 'WEBSITE_DEV');
+    assert(webService.packages && webService.packages.length > 0, 'Website Dev packages populated with pricing');
+
+    // 2. Admin creates a new custom service package
+    const newPkgRes = await dispatchRequest('POST', '/api/services/packages', {
+      headers: { cookie: `token=${adminToken}` },
+      body: {
+        service_id: 'srv-web',
+        title: 'Next.js Micro-SaaS Portal',
+        description: 'Fullstack Next.js app with Supabase and Stripe integration',
+        base_price_usd: 750.00,
+        base_price_inr: 50000.00,
+        estimated_delivery_days: 7,
+        is_popular: 1
+      }
+    });
+    assert(newPkgRes.status === 201 && newPkgRes.data.packageId, 'Admin creates new service package');
+    const newPkgId = newPkgRes.data.packageId;
+
+    // 3. Admin updates package pricing
+    const updatePkgRes = await dispatchRequest('PUT', `/api/services/packages/${newPkgId}`, {
+      headers: { cookie: `token=${adminToken}` },
+      body: { base_price_usd: 800.00 }
+    });
+    assert(updatePkgRes.status === 200, 'Admin updates service package configuration');
+
+    // 4. Client creates Website Development project
+    const webProjRes = await dispatchRequest('POST', '/api/projects', {
+      headers: { cookie: `token=${clientToken}` },
+      body: {
+        title: 'AI Copilot SaaS Web Platform',
+        service_code: 'WEBSITE_DEV',
+        currency: 'USD',
+        client_budget: 800.00,
+        website_details: {
+          website_type: 'SaaS Landing Page',
+          page_count: 5,
+          tech_stack: 'Next.js, Tailwind CSS, Node.js',
+          domain_name: 'aicopilot.dev'
+        }
+      }
+    });
+    assert(webProjRes.status === 201 && webProjRes.data.project.id, 'Client orders Website Development service');
+    const webProjId = webProjRes.data.project.id;
+
+    // 5. Admin quotes and assigns developer
+    const quoteWebRes = await dispatchRequest('POST', `/api/projects/${webProjId}/quote`, {
+      headers: { cookie: `token=${adminToken}` },
+      body: {
+        client_price: 800.00,
+        editor_id: 'u-editor-kshitiz',
+        editor_payment: 450.00,
+        status: 'In Progress'
+      }
+    });
+    assert(quoteWebRes.status === 200, 'Admin quotes website project and allocates developer');
+
+    // 6. Strict Privacy Boundary: Client fetches web project
+    const clientWebProj = await dispatchRequest('GET', `/api/projects/${webProjId}`, {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    const cwp = clientWebProj.data.project;
+    assert(cwp.service_code === 'WEBSITE_DEV', 'Project records service_code = WEBSITE_DEV');
+    assert(cwp.website_details && cwp.website_details.website_type === 'SaaS Landing Page', 'Service-specific details joined and returned');
+    assert(!cwp.editor_id && !cwp.team_member_id && !cwp.editor_payment && !cwp.team_payout, 'STRICT PRIVACY: Client cannot see internal developer assignment or payout');
+
+    // 7. Developer submits Staging Deliverable
+    const webDeliverableRes = await dispatchRequest('POST', `/api/projects/${webProjId}/deliverables`, {
+      headers: { cookie: `token=${kshitizToken}` },
+      body: {
+        deliverable_type: 'STAGING_URL',
+        primary_url: 'https://staging.aicopilot.dev',
+        notes: 'Live staging deployed with auth flow and dark theme ready.'
+      }
+    });
+    assert(webDeliverableRes.status === 201 && webDeliverableRes.data.version === 1, 'Developer submits staging URL deliverable');
+
+    // 8. Client approves delivery
+    const clientApproveWeb = await dispatchRequest('POST', `/api/projects/${webProjId}/client-approve`, {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(clientApproveWeb.status === 200, 'Client approves website staging delivery');
+
+    // 9. Client creates Thumbnail Design project in INR
+    const thumbProjRes = await dispatchRequest('POST', '/api/projects', {
+      headers: { cookie: `token=${clientToken}` },
+      body: {
+        title: 'Top 10 Productivity Tools Video Cover',
+        service_code: 'THUMBNAIL_DESIGN',
+        currency: 'INR',
+        client_budget: 2500.00,
+        thumbnail_details: {
+          thumbnail_type: 'Single YouTube Thumbnail',
+          quantity: 1,
+          title_hook_text: '10X YOUR CODE SPEED!'
+        }
+      }
+    });
+    assert(thumbProjRes.status === 201, 'Client orders Thumbnail Design project in INR');
+    const thumbProjId = thumbProjRes.data.project.id;
+
+    // 10. Admin quotes and designer delivers thumbnail proof
+    await dispatchRequest('POST', `/api/projects/${thumbProjId}/quote`, {
+      headers: { cookie: `token=${adminToken}` },
+      body: { client_price: 2500.00, editor_id: 'u-editor-kshitiz', editor_payment: 1200.00, status: 'In Progress' }
+    });
+    const thumbDeliverableRes = await dispatchRequest('POST', `/api/projects/${thumbProjId}/deliverables`, {
+      headers: { cookie: `token=${kshitizToken}` },
+      body: {
+        deliverable_type: 'THUMBNAIL_PROOF',
+        primary_url: 'https://drive.google.com/file/d/thumb_4k.png',
+        preview_thumbnail_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe',
+        notes: 'Rendered in 1280x720 with eye contrast enhancement.'
+      }
+    });
+    assert(thumbDeliverableRes.status === 201, 'Designer submits thumbnail proof and preview URL');
+
+    // 11. Social Media Management Retainer Contract & Content Calendar
+    const smmProjRes = await dispatchRequest('POST', '/api/projects', {
+      headers: { cookie: `token=${clientToken}` },
+      body: {
+        title: 'Apex Fitness Monthly Social Media Retainer',
+        service_code: 'SOCIAL_MEDIA',
+        currency: 'USD',
+        client_budget: 400.00,
+        smm_details: {
+          target_platforms: 'Instagram, LinkedIn, YouTube',
+          quota_static_posts: 12,
+          quota_video_reels: 4
+        }
+      }
+    });
+    assert(smmProjRes.status === 201, 'Client initiates Social Media recurring retainer project');
+    const smmProjId = smmProjRes.data.project.id;
+
+    // Check SMM contracts
+    const smmContractsRes = await dispatchRequest('GET', '/api/smm/contracts', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(smmContractsRes.status === 200 && smmContractsRes.data.contracts.length > 0, 'SMM retainer contract active for client');
+    const smmContract = smmContractsRes.data.contracts.find(c => c.project_id === smmProjId);
+    assert(smmContract && smmContract.quota_static_posts === 12, 'Contract quotas match agreed package');
+
+    // Fetch calendar
+    const contractDetRes = await dispatchRequest('GET', `/api/smm/contracts/${smmContract.id}`, {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(contractDetRes.status === 200 && contractDetRes.data.calendars.length > 0, 'Monthly content calendar provisioned');
+    const calendarId = contractDetRes.data.calendars[0].id;
+
+    // Team schedules a post item
+    const postItemRes = await dispatchRequest('POST', `/api/smm/calendars/${calendarId}/items`, {
+      headers: { cookie: `token=${kshitizToken}` },
+      body: {
+        title: 'Monday Gym Mindset Carousel',
+        platform: 'Instagram',
+        post_type: 'CAROUSEL',
+        caption: 'Consistency beats intensity every single time.',
+        hashtags: '#fitness #motivation #mindset',
+        scheduled_date: '2026-12-01 09:00:00'
+      }
+    });
+    assert(postItemRes.status === 201 && postItemRes.data.itemId, 'Team member schedules content item in calendar');
+    const postItemId = postItemRes.data.itemId;
+
+    // Client approves post item
+    const approveItemRes = await dispatchRequest('PATCH', `/api/smm/items/${postItemId}/status`, {
+      headers: { cookie: `token=${clientToken}` },
+      body: { status: 'APPROVED' }
+    });
+    assert(approveItemRes.status === 200, 'Client approves scheduled content post');
+
+    // Client requests feedback on item
+    const feedbackItemRes = await dispatchRequest('POST', `/api/smm/items/${postItemId}/feedback`, {
+      headers: { cookie: `token=${clientToken}` },
+      body: { feedback: 'Please switch second slide font to bold white.' }
+    });
+    assert(feedbackItemRes.status === 200, 'Client requests post revision with feedback');
+
+    // 12. Invoices & Receipts
+    const invoicesRes = await dispatchRequest('GET', '/api/invoices', {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(invoicesRes.status === 200 && Array.isArray(invoicesRes.data.invoices), 'Client fetches official invoice list');
+    const targetInv = invoicesRes.data.invoices.find(i => i.project_id === webProjId);
+    assert(targetInv && targetInv.invoice_number, 'Official invoice generated for quoted web project');
+
+    // Download invoice HTML receipt
+    const invDownloadRes = await dispatchRequest('GET', `/api/invoices/${targetInv.id}/download`, {
+      headers: { cookie: `token=${clientToken}` }
+    });
+    assert(invDownloadRes.status === 200 && typeof invDownloadRes.data === 'string' && invDownloadRes.data.includes('CineFlow Studio'), 'Printable invoice HTML generated successfully');
+
     // ----------------------------------------------------
     // SUMMARY
     // ----------------------------------------------------

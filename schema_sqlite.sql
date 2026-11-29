@@ -207,4 +207,179 @@ CREATE INDEX IF NOT EXISTS `idx_showcase_client` ON `showcase_requests` (`client
 CREATE INDEX IF NOT EXISTS `idx_showcase_portfolio` ON `showcase_requests` (`portfolio_item_id`);
 CREATE INDEX IF NOT EXISTS `idx_showcase_status` ON `showcase_requests` (`status`);
 
+-- ========================================================
+-- CineFlow Multi-Service Agency Architecture Extensions (SQLite)
+-- ========================================================
+
+-- Table 12: services
+CREATE TABLE IF NOT EXISTS `services` (
+  `id` TEXT PRIMARY KEY,
+  `code` TEXT NOT NULL UNIQUE,
+  `name` TEXT NOT NULL,
+  `description` TEXT DEFAULT NULL,
+  `icon` TEXT NOT NULL DEFAULT 'folder',
+  `status` TEXT NOT NULL DEFAULT 'ACTIVE',
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Table 13: service_packages
+CREATE TABLE IF NOT EXISTS `service_packages` (
+  `id` TEXT PRIMARY KEY,
+  `service_id` TEXT NOT NULL,
+  `title` TEXT NOT NULL,
+  `description` TEXT DEFAULT NULL,
+  `base_price_usd` REAL NOT NULL DEFAULT 0.00,
+  `base_price_inr` REAL NOT NULL DEFAULT 0.00,
+  `estimated_delivery_days` INTEGER NOT NULL DEFAULT 3,
+  `is_popular` INTEGER NOT NULL DEFAULT 0,
+  `status` TEXT NOT NULL DEFAULT 'ACTIVE',
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`service_id`) REFERENCES `services` (`id`) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS `idx_pkg_service` ON `service_packages` (`service_id`);
+
+-- Table 14: user_skills
+CREATE TABLE IF NOT EXISTS `user_skills` (
+  `id` TEXT PRIMARY KEY,
+  `user_id` TEXT NOT NULL,
+  `service_code` TEXT NOT NULL,
+  `proficiency_level` TEXT NOT NULL DEFAULT 'MID',
+  `custom_rate_usd` REAL DEFAULT NULL,
+  `custom_rate_inr` REAL DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (`user_id`, `service_code`),
+  FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
+
+-- Table 15: video_project_details
+CREATE TABLE IF NOT EXISTS `video_project_details` (
+  `project_id` TEXT PRIMARY KEY,
+  `aspect_ratio` TEXT NOT NULL DEFAULT '16:9',
+  `target_duration` TEXT DEFAULT NULL,
+  `raw_footage_url` TEXT DEFAULT NULL,
+  `audio_specs` TEXT DEFAULT '-14 LUFS standard broadcast',
+  `captions_required` INTEGER NOT NULL DEFAULT 1,
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
+);
+
+-- Table 16: website_project_details
+CREATE TABLE IF NOT EXISTS `website_project_details` (
+  `project_id` TEXT PRIMARY KEY,
+  `website_type` TEXT NOT NULL,
+  `page_count` INTEGER NOT NULL DEFAULT 1,
+  `tech_stack` TEXT DEFAULT 'React, Node.js, Tailwind CSS',
+  `figma_url` TEXT DEFAULT NULL,
+  `content_provided` TEXT NOT NULL DEFAULT 'CLIENT_PROVIDED',
+  `domain_name` TEXT DEFAULT NULL,
+  `domain_status` TEXT NOT NULL DEFAULT 'ALREADY_OWNED',
+  `hosting_provider` TEXT DEFAULT 'Vercel / Cloudflare',
+  `repository_url` TEXT DEFAULT NULL,
+  `staging_url` TEXT DEFAULT NULL,
+  `production_url` TEXT DEFAULT NULL,
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
+);
+
+-- Table 17: thumbnail_project_details
+CREATE TABLE IF NOT EXISTS `thumbnail_project_details` (
+  `project_id` TEXT PRIMARY KEY,
+  `thumbnail_type` TEXT NOT NULL,
+  `quantity` INTEGER NOT NULL DEFAULT 1,
+  `title_hook_text` TEXT NOT NULL,
+  `brand_guidelines_url` TEXT DEFAULT NULL,
+  `source_assets_url` TEXT DEFAULT NULL,
+  `target_dimensions` TEXT NOT NULL DEFAULT '1280x720',
+  `ab_testing_variations` INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
+);
+
+-- Table 18: social_media_contracts
+CREATE TABLE IF NOT EXISTS `social_media_contracts` (
+  `id` TEXT PRIMARY KEY,
+  `project_id` TEXT NOT NULL,
+  `client_id` TEXT NOT NULL,
+  `billing_interval` TEXT NOT NULL DEFAULT 'MONTHLY',
+  `monthly_fee` REAL NOT NULL DEFAULT 0.00,
+  `currency` TEXT NOT NULL DEFAULT 'USD',
+  `start_date` TEXT NOT NULL,
+  `next_billing_date` TEXT NOT NULL,
+  `contract_status` TEXT NOT NULL DEFAULT 'ACTIVE',
+  `quota_static_posts` INTEGER NOT NULL DEFAULT 12,
+  `quota_video_reels` INTEGER NOT NULL DEFAULT 4,
+  `quota_stories` INTEGER NOT NULL DEFAULT 8,
+  `target_platforms` TEXT NOT NULL DEFAULT 'Instagram, LinkedIn, YouTube',
+  `brand_voice_notes` TEXT DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS `idx_smc_client` ON `social_media_contracts` (`client_id`);
+CREATE INDEX IF NOT EXISTS `idx_smc_project` ON `social_media_contracts` (`project_id`);
+
+-- Table 19: content_calendars
+CREATE TABLE IF NOT EXISTS `content_calendars` (
+  `id` TEXT PRIMARY KEY,
+  `contract_id` TEXT NOT NULL,
+  `month` INTEGER NOT NULL,
+  `year` INTEGER NOT NULL,
+  `status` TEXT NOT NULL DEFAULT 'PLANNING',
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (`contract_id`, `month`, `year`),
+  FOREIGN KEY (`contract_id`) REFERENCES `social_media_contracts` (`id`) ON DELETE CASCADE
+);
+
+-- Table 20: content_items
+CREATE TABLE IF NOT EXISTS `content_items` (
+  `id` TEXT PRIMARY KEY,
+  `calendar_id` TEXT NOT NULL,
+  `title` TEXT NOT NULL,
+  `platform` TEXT NOT NULL,
+  `post_type` TEXT NOT NULL,
+  `caption` TEXT DEFAULT NULL,
+  `hashtags` TEXT DEFAULT NULL,
+  `media_asset_url` TEXT DEFAULT NULL,
+  `scheduled_date` TEXT NOT NULL,
+  `status` TEXT NOT NULL DEFAULT 'DRAFT',
+  `client_feedback` TEXT DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`calendar_id`) REFERENCES `content_calendars` (`id`) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS `idx_ci_calendar` ON `content_items` (`calendar_id`);
+CREATE INDEX IF NOT EXISTS `idx_ci_status` ON `content_items` (`status`);
+
+-- Table 21: project_deliverables
+CREATE TABLE IF NOT EXISTS `project_deliverables` (
+  `id` TEXT PRIMARY KEY,
+  `project_id` TEXT NOT NULL,
+  `author_user_id` TEXT NOT NULL,
+  `version_number` INTEGER NOT NULL DEFAULT 1,
+  `deliverable_type` TEXT NOT NULL,
+  `primary_url` TEXT NOT NULL,
+  `preview_thumbnail_url` TEXT DEFAULT NULL,
+  `notes` TEXT DEFAULT NULL,
+  `approval_status` TEXT NOT NULL DEFAULT 'PENDING_ADMIN',
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`author_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS `idx_pd_project` ON `project_deliverables` (`project_id`);
+
+-- Table 22: invoices
+CREATE TABLE IF NOT EXISTS `invoices` (
+  `id` TEXT PRIMARY KEY,
+  `invoice_number` TEXT NOT NULL UNIQUE,
+  `project_id` TEXT NOT NULL,
+  `client_id` TEXT NOT NULL,
+  `amount` REAL NOT NULL,
+  `currency` TEXT NOT NULL DEFAULT 'USD',
+  `status` TEXT NOT NULL DEFAULT 'ISSUED',
+  `due_date` TEXT NOT NULL,
+  `paid_at` TEXT DEFAULT NULL,
+  `payment_id` TEXT DEFAULT NULL,
+  `created_at` TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS `idx_inv_client` ON `invoices` (`client_id`);
+CREATE INDEX IF NOT EXISTS `idx_inv_project` ON `invoices` (`project_id`);
+
 

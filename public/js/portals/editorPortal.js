@@ -4,12 +4,33 @@
  */
 
 const EditorPortal = {
+  getServiceBadge(serviceCode) {
+    switch (serviceCode) {
+      case 'WEBSITE_DEV':
+        return `<span class="badge" style="background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="globe" style="width:12px;height:12px"></i> Web Dev
+        </span>`;
+      case 'THUMBNAIL_DESIGN':
+        return `<span class="badge" style="background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="image" style="width:12px;height:12px"></i> Thumbnail
+        </span>`;
+      case 'SOCIAL_MEDIA':
+        return `<span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="share-2" style="width:12px;height:12px"></i> SMM Retainer
+        </span>`;
+      default:
+        return `<span class="badge" style="background:rgba(59,130,246,0.12);color:#3b82f6;border:1px solid rgba(59,130,246,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="video" style="width:12px;height:12px"></i> Video Edit
+        </span>`;
+    }
+  },
+
   async renderOverview(container) {
     container.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
         <div>
-          <h1 class="page-title">Editor Production Hub</h1>
-          <p class="card-subtitle">Active video assignments, footage access, delivery deadlines, and payouts.</p>
+          <h1 class="page-title">Team Production & Creative Workspace</h1>
+          <p class="card-subtitle">Active video assignments, web engineering tasks, design briefs, delivery deadlines, and payouts.</p>
         </div>
       </div>
 
@@ -20,8 +41,8 @@ const EditorPortal = {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">My Assigned Video Projects</h2>
-            <p class="card-subtitle">Footage assets, editing briefs, specs, and cut submission portals.</p>
+            <h2 class="card-title">My Assigned Projects & Deliverables</h2>
+            <p class="card-subtitle">Raw assets, technical briefs, specifications, and submission portals.</p>
           </div>
         </div>
         <div id="editor-projects-list">Loading assignments...</div>
@@ -116,14 +137,16 @@ const EditorPortal = {
             <div style="border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;background:var(--bg-card);transition:all var(--transition-fast)">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
                 <div>
-                  <div style="display:flex;align-items:center;gap:10px">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                     <h3 style="font-size:1.15rem;font-weight:700">${p.title}</h3>
                     <span style="font-size:0.8rem;font-weight:700;color:var(--text-muted);background:var(--bg-tertiary);padding:2px 8px;border-radius:var(--radius-sm)">
                       ${p.project_code}
                     </span>
+                    ${EditorPortal.getServiceBadge(p.service_code)}
+                    ${p.package_title ? `<span class="badge" style="background:var(--bg-tertiary);color:var(--text-secondary);font-size:0.75rem">${p.package_title}</span>` : ''}
                   </div>
                   <div style="font-size:0.85rem;color:var(--text-secondary);margin-top:4px">
-                    Video Type: <strong>${p.video_type}</strong> | Confirmed Deadline: <strong>${State.formatDate(p.deadline)}</strong>
+                    Category: <strong>${p.video_type || p.service_name || 'Creative Production'}</strong> | Confirmed Deadline: <strong>${State.formatDate(p.deadline)}</strong>
                   </div>
                 </div>
 
@@ -231,8 +254,8 @@ const EditorPortal = {
                       <i data-lucide="play" style="width:14px;height:14px"></i> Accept & Start Working
                     </button>
                   ` : `
-                    <button class="btn btn-sm btn-primary" onclick="EditorPortal.openSubmitCutModal('${p.id}', '${p.project_code}')">
-                      <i data-lucide="upload" style="width:14px;height:14px"></i> Submit Cut for Review
+                    <button class="btn btn-sm btn-primary" onclick="EditorPortal.openSubmitCutModal('${p.id}', '${p.project_code}', '${p.service_code || 'VIDEO_EDITING'}')">
+                      ${p.service_code === 'WEBSITE_DEV' ? '<i data-lucide="upload" style="width:14px;height:14px"></i> Submit Web Deliverable' : p.service_code === 'THUMBNAIL_DESIGN' ? '<i data-lucide="upload" style="width:14px;height:14px"></i> Submit Design Proofs' : p.service_code === 'SOCIAL_MEDIA' ? '<i data-lucide="upload" style="width:14px;height:14px"></i> Submit SMM Deliverable' : '<i data-lucide="upload" style="width:14px;height:14px"></i> Submit Cut for Review'}
                     </button>
                   `}
                   <a href="#chat" class="btn btn-sm btn-secondary">
@@ -251,51 +274,105 @@ const EditorPortal = {
     }
   },
 
-  async openSubmitCutModal(projectId, projectCode) {
+  async openSubmitCutModal(projectId, projectCode, serviceCode = 'VIDEO_EDITING') {
+    let deliverableLabel = 'Cut Link (Google Drive / Dropbox) *';
+    let deliverablePlaceholder = 'https://drive.google.com/file/d/...';
+    let instructions = 'Provide the direct preview link to your exported cut (Google Drive, Dropbox, Frame.io, or Vimeo). The Admin will inspect your deliverable before approving for client presentation.';
+
+    if (serviceCode === 'WEBSITE_DEV') {
+      deliverableLabel = 'Staging / Live Preview URL *';
+      deliverablePlaceholder = 'https://staging.client.com or https://client-app.vercel.app';
+      instructions = 'Provide the live staging URL or deployment link where the client and Admin can test the website pages, responsive layouts, and features.';
+    } else if (serviceCode === 'THUMBNAIL_DESIGN') {
+      deliverableLabel = 'Design Proofs & Asset Folder URL *';
+      deliverablePlaceholder = 'https://drive.google.com/drive/folders/...';
+      instructions = 'Provide the Google Drive folder containing 100% resolution export proofs (JPG/PNG) and source design files (PSD/Figma).';
+    } else if (serviceCode === 'SOCIAL_MEDIA') {
+      deliverableLabel = 'Monthly Content Assets Folder URL *';
+      deliverablePlaceholder = 'https://drive.google.com/drive/folders/...';
+      instructions = 'Provide the folder containing all scheduled carousel slides, reels, copy docs, and graphic assets for this billing cycle.';
+    }
+
     Modal.open({
-      title: `Submit Video Cut: ${projectCode}`,
+      title: `Submit Deliverable: ${projectCode}`,
       bodyHtml: `
         <form id="editor-submit-cut-form">
           <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:16px">
-            Provide the direct preview link to your exported cut (Google Drive, Dropbox, Frame.io, or Vimeo). The Admin will inspect your deliverable before approving for client presentation.
+            ${instructions}
           </p>
 
           <div class="form-group">
-            <label class="form-label">Cut Link (Google Drive / Dropbox) *</label>
-            <input type="url" id="cut-submission-link" class="form-control" placeholder="https://drive.google.com/file/d/..." required>
+            <label class="form-label">${deliverableLabel}</label>
+            <input type="url" id="cut-submission-link" class="form-control" placeholder="${deliverablePlaceholder}" required>
           </div>
+
+          ${serviceCode === 'WEBSITE_DEV' ? `
+            <div class="form-group">
+              <label class="form-label">GitHub Repository / Source Code URL (Optional)</label>
+              <input type="url" id="cut-submission-repo" class="form-control" placeholder="https://github.com/agency/repo">
+            </div>
+          ` : ''}
+
+          ${serviceCode === 'THUMBNAIL_DESIGN' ? `
+            <div class="form-group">
+              <label class="form-label">Thumbnail Preview Image URL (Optional)</label>
+              <input type="url" id="cut-submission-preview" class="form-control" placeholder="https://drive.google.com/.../preview.png">
+            </div>
+          ` : ''}
 
           <div class="form-group">
             <label class="form-label">Submission Notes & Changelog</label>
-            <textarea id="cut-submission-notes" class="form-control" placeholder="Detail color grade LUT applied, audio mix changes, motion titles added, or questions for Admin..."></textarea>
+            <textarea id="cut-submission-notes" class="form-control" placeholder="Detail revisions made, staging access instructions, color grading LUT applied, or notes for Admin..."></textarea>
           </div>
         </form>
       `,
       footerHtml: `
         <button class="btn btn-secondary" onclick="Modal.close()">Cancel</button>
-        <button class="btn btn-primary" onclick="EditorPortal.submitCut('${projectId}')">
-          Submit Cut to Admin
+        <button class="btn btn-primary" onclick="EditorPortal.submitCut('${projectId}', '${serviceCode}')">
+          Submit to Admin
         </button>
       `
     });
   },
 
-  async submitCut(projectId) {
+  async submitCut(projectId, serviceCode = 'VIDEO_EDITING') {
     try {
-      const submission_link = document.getElementById('cut-submission-link')?.value;
-      const notes = document.getElementById('cut-submission-notes')?.value;
+      const submission_link = document.getElementById('cut-submission-link')?.value?.trim();
+      const notes = document.getElementById('cut-submission-notes')?.value?.trim();
+      const repo_url = document.getElementById('cut-submission-repo')?.value?.trim();
+      const preview_url = document.getElementById('cut-submission-preview')?.value?.trim();
 
       if (!submission_link) {
-        Toast.error('Please enter the video submission link.');
+        Toast.error('Please enter the primary deliverable link.');
         return;
       }
 
+      let deliverable_type = 'VIDEO_CUT';
+      if (serviceCode === 'WEBSITE_DEV') deliverable_type = 'STAGING_URL';
+      else if (serviceCode === 'THUMBNAIL_DESIGN') deliverable_type = 'THUMBNAIL_PROOF';
+      else if (serviceCode === 'SOCIAL_MEDIA') deliverable_type = 'CONTENT_CALENDAR';
+
+      // 1. Submit legacy cut for complete backward compatibility
       await API.post(`/projects/${projectId}/submit`, { submission_link, notes });
-      Toast.success('Cut submitted for review! Admin has been notified.');
+
+      // 2. Also record in multi-service deliverables registry
+      try {
+        await API.post(`/projects/${projectId}/deliverables`, {
+          deliverable_type,
+          primary_url: submission_link,
+          preview_thumbnail_url: preview_url || null,
+          notes: repo_url ? `Repo: ${repo_url} | ${notes || ''}` : notes
+        });
+      } catch (dErr) {
+        console.warn('Deliverable registration note:', dErr.message);
+      }
+
+      Toast.success('Deliverable submitted for review! Admin has been notified.');
       Modal.close();
       this.loadOverviewData();
     } catch (err) {
       console.error(err);
+      Toast.error(err.message || 'Failed to submit deliverable.');
     }
   },
 

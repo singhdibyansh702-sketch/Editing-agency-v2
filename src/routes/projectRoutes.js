@@ -18,6 +18,7 @@ router.post('/:id/quote', requireAdmin, projectController.reviewAndQuoteProject)
 
 // Editor Work Submission (Drive link & notes)
 router.post('/:id/submit', requireEditor, projectController.submitCut);
+router.post('/:id/deliverables', projectController.submitDeliverable);
 
 // Admin Review Editor Cut (Approve or Request Revision)
 router.post('/:id/review-cut', requireAdmin, projectController.reviewCut);

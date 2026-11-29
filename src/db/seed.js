@@ -204,6 +204,74 @@ async function seedDatabase(force = false, isTest = false) {
     console.warn('[Seed] Warning during showcase provisioning:', portErr.message);
   }
 
+  // 7. Ensure default Service Catalogue is provisioned
+  try {
+    const [existingServices] = await db.query('SELECT COUNT(*) as count FROM services');
+    const srvCount = existingServices && existingServices[0] ? (existingServices[0].count || 0) : 0;
+    if (srvCount === 0) {
+      const defaultServices = [
+        ['srv-video', 'VIDEO_EDITING', 'Video Editing & Post-Production', 'High-retention social reels, long-form YouTube documentaries, podcasts, and commercial color grading.', 'video', 'ACTIVE'],
+        ['srv-web', 'WEBSITE_DEV', 'Website Development & Engineering', 'Custom responsive SaaS landing pages, multi-page business websites, Shopify/e-commerce, and maintenance.', 'globe', 'ACTIVE'],
+        ['srv-thumb', 'THUMBNAIL_DESIGN', 'Thumbnail & Graphic Design', 'High-CTR YouTube thumbnails, podcast cover art, social banners, and A/B test thumbnail packs.', 'image', 'ACTIVE'],
+        ['srv-smm', 'SOCIAL_MEDIA', 'Social Media Management & Growth', 'Full-service monthly retainers: content calendars, static posts, viral reels, copy, and analytics reporting.', 'share-2', 'ACTIVE']
+      ];
+
+      for (const srv of defaultServices) {
+        await db.query('INSERT INTO services (id, code, name, description, icon, status) VALUES (?, ?, ?, ?, ?, ?)', srv);
+      }
+
+      const defaultPackages = [
+        // Video Editing Packages
+        ['pkg-v-reels', 'srv-video', 'Instagram Reels & YouTube Shorts', 'Vertical 9:16 high-retention edit with animated subtitles, sound design, and b-roll cuts.', 40.00, 2500.00, 2, 1, 'ACTIVE'],
+        ['pkg-v-long', 'srv-video', 'Long-Form YouTube Explainer / Documentary', 'Full YouTube edit with story pacing, custom motion graphics callouts, and sound mastering.', 150.00, 9000.00, 4, 1, 'ACTIVE'],
+        ['pkg-v-podcast', 'srv-video', 'Multi-Cam Podcast / Vodcast', 'Multi-angle switching, speech leveling, intro/outro bumpers, and chapter marker setup.', 120.00, 7500.00, 3, 0, 'ACTIVE'],
+        ['pkg-v-commercial', 'srv-video', 'Brand Commercial & Motion Graphics', 'Premium broadcast-quality commercial with custom grading, 3D element tracking, and sound FX.', 250.00, 16000.00, 5, 0, 'ACTIVE'],
+
+        // Website Development Packages
+        ['pkg-w-landing', 'srv-web', 'High-Converting SaaS Landing Page', 'Custom modern landing page built with React/Tailwind, mobile-first responsiveness, and SEO optimization.', 300.00, 20000.00, 5, 1, 'ACTIVE'],
+        ['pkg-w-business', 'srv-web', 'Corporate Multi-Page Business Website', '5 to 8 page professional corporate portal with CMS integration, contact forms, and analytics.', 600.00, 40000.00, 10, 1, 'ACTIVE'],
+        ['pkg-w-ecommerce', 'srv-web', 'E-Commerce & Online Storefront', 'Full-featured online store with payment gateway, product management, and shopping cart flow.', 900.00, 60000.00, 14, 0, 'ACTIVE'],
+        ['pkg-w-maintenance', 'srv-web', 'Monthly Web Maintenance & SLA', 'Continuous security patches, uptime monitoring, speed optimization, and content updates.', 150.00, 10000.00, 30, 0, 'ACTIVE'],
+
+        // Thumbnail Design Packages
+        ['pkg-t-single', 'srv-thumb', 'Single High-CTR YouTube Thumbnail', 'Eye-catching 1280x720 thumbnail with expression enhancement, cutout compositing, and bold hooks.', 25.00, 1500.00, 1, 1, 'ACTIVE'],
+        ['pkg-t-bundle-5', 'srv-thumb', '5x Viral Thumbnail Pack (A/B Test Ready)', 'Bundle of 5 diverse thumbnail concepts ready for YouTube A/B testing to maximize click-through rate.', 100.00, 6500.00, 3, 1, 'ACTIVE'],
+        ['pkg-t-podcast', 'srv-thumb', 'Podcast Cover Art & Visual Identity', '3000x3000 Spotify and Apple Podcasts compliant cover art with distinctive typography.', 80.00, 5000.00, 2, 0, 'ACTIVE'],
+
+        // Social Media Management Packages (Monthly Retainers)
+        ['pkg-s-starter', 'srv-smm', 'Starter Growth: 12 Posts + 4 Reels / Mo', 'Monthly content calendar, 12 graphic carousels/posts, 4 edited short-form reels, and captions.', 400.00, 25000.00, 30, 1, 'ACTIVE'],
+        ['pkg-s-scale', 'srv-smm', 'Full Growth: 20 Posts + 12 Reels + Engagement', 'Aggressive omnichannel growth: 20 static/carousel posts, 12 reels, community management, and monthly analytics.', 800.00, 5000.000, 30, 1, 'ACTIVE'],
+        ['pkg-s-enterprise', 'srv-smm', 'Omnichannel Omnipresence & Ad Creatives', 'Comprehensive digital agency management across Instagram, LinkedIn, TikTok, and YouTube with monthly ROI reports.', 1500.00, 95000.00, 30, 0, 'ACTIVE']
+      ];
+
+      for (const pkg of defaultPackages) {
+        await db.query(
+          'INSERT INTO service_packages (id, service_id, title, description, base_price_usd, base_price_inr, estimated_delivery_days, is_popular, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          pkg
+        );
+      }
+      console.log('[Seed] Default Multi-Service Catalogue provisioned.');
+    }
+
+    // Provision skills for existing team members
+    const teamSkills = [
+      ['usk-kshitiz-video', kshitizId, 'VIDEO_EDITING', 'SENIOR', 0.00, 0.00],
+      ['usk-kshitiz-thumb', kshitizId, 'THUMBNAIL_DESIGN', 'MID', 0.00, 0.00],
+      ['usk-demo1-video', demo1Id, 'VIDEO_EDITING', 'MID', 0.00, 0.00],
+      ['usk-demo1-smm', demo1Id, 'SOCIAL_MEDIA', 'MID', 0.00, 0.00]
+    ];
+    for (const ts of teamSkills) {
+      try {
+        await db.query(
+          'INSERT INTO user_skills (id, user_id, service_code, proficiency_level, custom_rate_usd, custom_rate_inr) VALUES (?, ?, ?, ?, ?, ?)',
+          ts
+        );
+      } catch {}
+    }
+  } catch (srvErr) {
+    console.warn('[Seed] Warning during service catalogue provisioning:', srvErr.message);
+  }
+
     // If not in automated test mode, stop here: production stays clean!
     if (!isTest) {
       console.log('[Seed] Production database ready. All accounts synchronized.');

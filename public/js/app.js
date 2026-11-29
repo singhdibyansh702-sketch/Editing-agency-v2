@@ -149,6 +149,7 @@ const App = {
       items = [
         { route: 'overview', icon: 'layout-dashboard', label: 'Command Center' },
         { route: 'projects', icon: 'film', label: 'Project Pipeline' },
+        { route: 'services', icon: 'briefcase', label: 'Service Catalogue' },
         { route: 'portfolio', icon: 'layers', label: 'Portfolio Management' },
         { route: 'clients', icon: 'users', label: 'Clients Roster' },
         { route: 'editors', icon: 'scissors', label: 'Editors Roster' },
@@ -245,6 +246,8 @@ const App = {
       else if (role === 'CLIENT') ClientPortal.renderOverview(mainContainer);
     } else if (hash === 'showcase') {
       ShowcasePortal.render(mainContainer);
+    } else if (hash === 'services' && role === 'ADMIN') {
+      AdminPortal.renderServices(mainContainer);
     } else if (hash === 'portfolio') {
       if (role === 'ADMIN') ShowcasePortal.renderAdmin(mainContainer);
       else if (role === 'EDITOR') ShowcasePortal.renderEditor(mainContainer);

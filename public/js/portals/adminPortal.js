@@ -305,7 +305,10 @@ const AdminPortal = {
                       <td style="font-weight:700">${p.project_code}</td>
                       <td>
                         <div style="font-weight:600">${p.title}</div>
-                        <div style="font-size:0.75rem;color:var(--text-muted)">${p.video_type}</div>
+                        <div style="font-size:0.75rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;margin-top:2px">
+                        ${AdminPortal.getServiceBadge(p.service_code)}
+                        <span>${p.video_type}</span>
+                      </div>
                         ${p.client_revision_notes ? `
                           <div style="margin-top:4px;padding:2px 6px;background:rgba(239,68,68,0.12);border-radius:var(--radius-sm);border-left:2px solid var(--accent-danger);font-size:0.72rem;color:var(--accent-danger)">
                             <strong>Revision:</strong> "${p.client_revision_notes}"
@@ -383,6 +386,15 @@ const AdminPortal = {
               <option value="INR">INR (₹)</option>
             </select>
           </div>
+          <div style="width:160px">
+            <select id="admin-proj-service-filter" class="form-control" onchange="AdminPortal.filterProjects()">
+              <option value="ALL">All Services</option>
+              <option value="VIDEO_EDITING">Video Editing</option>
+              <option value="WEBSITE_DEV">Website Dev</option>
+              <option value="THUMBNAIL_DESIGN">Thumbnail Design</option>
+              <option value="SOCIAL_MEDIA">Social Media</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -403,8 +415,9 @@ const AdminPortal = {
       const search = document.getElementById('admin-proj-search')?.value || '';
       const status = document.getElementById('admin-proj-status-filter')?.value || 'ALL';
       const currency = document.getElementById('admin-proj-curr-filter')?.value || 'ALL';
+      const service_code = document.getElementById('admin-proj-service-filter')?.value || 'ALL';
 
-      const res = await API.get('/projects', { search, status, currency });
+      const res = await API.get('/projects', { search, status, currency, service_code });
       State.projects = res.projects || [];
 
       const wrap = document.getElementById('admin-projects-table-wrap');
@@ -447,7 +460,10 @@ const AdminPortal = {
                     <td style="font-weight:700">${p.project_code}</td>
                     <td>
                       <div style="font-weight:600">${p.title}</div>
-                      <div style="font-size:0.75rem;color:var(--text-muted)">${p.video_type}</div>
+                      <div style="font-size:0.75rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;margin-top:2px">
+                        ${AdminPortal.getServiceBadge(p.service_code)}
+                        <span>${p.video_type}</span>
+                      </div>
                       ${p.client_revision_notes ? `
                         <div style="margin-top:4px;padding:3px 8px;background:rgba(239,68,68,0.12);border-radius:var(--radius-sm);border-left:2px solid var(--accent-danger);font-size:0.74rem;color:var(--accent-danger)">
                           <strong>Revision note:</strong> "${p.client_revision_notes}"
@@ -480,6 +496,9 @@ const AdminPortal = {
                       <div style="display:flex;gap:6px;justify-content:flex-end">
                         <button class="btn btn-sm btn-outline" onclick="AdminPortal.openProjectDetailsModal('${p.id}')" title="Details">
                           <i data-lucide="eye" style="width:14px;height:14px"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline" onclick="AdminPortal.openProjectInvoice('${p.id}')" title="Official Invoice">
+                          <i data-lucide="receipt" style="width:14px;height:14px"></i>
                         </button>
                         <button class="btn btn-sm btn-outline" onclick="AdminPortal.openEditProjectModal('${p.id}')" title="Edit Project">
                           <i data-lucide="edit-3" style="width:14px;height:14px"></i>
@@ -2395,6 +2414,406 @@ const AdminPortal = {
       if (window.lucide) window.lucide.createIcons();
     } catch (err) {
       console.error(err);
+    }
+  },
+  // ==========================================
+  // SERVICE CATALOGUE & SMM CONTRACTS (MULTI-SERVICE)
+  // ==========================================
+  getServiceBadge(serviceCode) {
+    switch (serviceCode) {
+      case 'WEBSITE_DEV':
+        return `<span class="badge" style="background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="globe" style="width:12px;height:12px"></i> Web Dev
+        </span>`;
+      case 'THUMBNAIL_DESIGN':
+        return `<span class="badge" style="background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="image" style="width:12px;height:12px"></i> Thumbnail
+        </span>`;
+      case 'SOCIAL_MEDIA':
+        return `<span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="share-2" style="width:12px;height:12px"></i> SMM Retainer
+        </span>`;
+      default:
+        return `<span class="badge" style="background:rgba(59,130,246,0.12);color:#3b82f6;border:1px solid rgba(59,130,246,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="video" style="width:12px;height:12px"></i> Video Edit
+        </span>`;
+    }
+  },
+
+  async openProjectInvoice(projectId) {
+    try {
+      const res = await API.get('/invoices');
+      const inv = (res.invoices || []).find(i => i.project_id === projectId);
+      if (inv) {
+        window.open(`/api/invoices/${inv.id}/download`, '_blank');
+      } else {
+        const genRes = await API.post('/invoices/generate', { project_id: projectId });
+        if (genRes && genRes.invoiceId) {
+          window.open(`/api/invoices/${genRes.invoiceId}/download`, '_blank');
+        } else {
+          Toast.info('Invoice could not be opened.');
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      Toast.error('Failed to load invoice.');
+    }
+  },
+
+  async renderServices(container) {
+    container.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1 class="page-title">Service Catalogue & Packages</h1>
+          <p class="card-subtitle">Configure agency offerings, package turnaround times, dual-currency pricing, and SMM retainers.</p>
+        </div>
+        <button class="btn btn-primary" onclick="AdminPortal.openCreatePackageModal()">
+          <i data-lucide="plus-circle" style="width:16px;height:16px"></i> Add Service Package
+        </button>
+      </div>
+
+      <div id="admin-services-catalogue-view">
+        <div style="text-align:center;padding:40px;color:var(--text-muted)">Loading catalogue...</div>
+      </div>
+
+      <!-- SMM Contracts Overview -->
+      <div class="card" style="margin-top:24px">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Active Social Media Retainer Contracts</h2>
+            <p class="card-subtitle">Monthly quotas, billing schedules, and client brand voice notes.</p>
+          </div>
+        </div>
+        <div id="admin-smm-contracts-table">
+          <div style="text-align:center;padding:30px;color:var(--text-muted)">Loading contracts...</div>
+        </div>
+      </div>
+    `;
+
+    if (window.lucide) window.lucide.createIcons();
+    await this.loadServicesData();
+    await this.loadSmmContractsData();
+  },
+
+  async loadServicesData() {
+    try {
+      const res = await API.get('/services');
+      const services = res.services || [];
+      const viewEl = document.getElementById('admin-services-catalogue-view');
+      if (!viewEl) return;
+
+      if (services.length === 0) {
+        viewEl.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-muted)">No services found.</div>`;
+        return;
+      }
+
+      viewEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:24px">
+          ${services.map(s => `
+            <div class="card">
+              <div class="card-header" style="border-bottom:1px solid var(--border-color);padding-bottom:14px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="width:40px;height:40px;border-radius:var(--radius-md);background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;color:var(--accent-primary)">
+                    <i data-lucide="${s.icon || 'folder'}" style="width:20px;height:20px"></i>
+                  </div>
+                  <div>
+                    <h3 class="card-title">${s.name}</h3>
+                    <p class="card-subtitle">${s.description || 'Professional agency service'}</p>
+                  </div>
+                </div>
+                <div>
+                  ${AdminPortal.getServiceBadge(s.code)}
+                </div>
+              </div>
+
+              <div style="padding:16px 20px">
+                ${(!s.packages || s.packages.length === 0) ? `
+                  <div style="color:var(--text-muted);font-size:0.85rem">No predefined packages for this service yet.</div>
+                ` : `
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px">
+                    ${s.packages.map(p => `
+                      <div style="border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:16px;background:var(--bg-tertiary);position:relative">
+                        ${p.is_popular ? `
+                          <div style="position:absolute;top:10px;right:10px;background:rgba(59,130,246,0.15);color:var(--accent-primary);border-radius:var(--radius-sm);padding:2px 8px;font-size:0.7rem;font-weight:700">
+                            POPULAR
+                          </div>
+                        ` : ''}
+                        <h4 style="font-size:1rem;font-weight:700;margin-bottom:6px;color:var(--text-primary)">${p.title}</h4>
+                        <p style="font-size:0.82rem;color:var(--text-secondary);min-height:36px;margin-bottom:12px">${p.description || 'Standard service scope'}</p>
+                        
+                        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px;padding-top:8px;border-top:1px solid var(--border-subtle)">
+                          <div>
+                            <div style="font-size:1.15rem;font-weight:800;color:var(--accent-primary)">$${parseFloat(p.base_price_usd).toLocaleString()} <span style="font-size:0.85rem;color:var(--text-muted)">/ ₹${parseFloat(p.base_price_inr).toLocaleString()}</span></div>
+                            <div style="font-size:0.75rem;color:var(--text-muted)">Turnaround: ~${p.estimated_delivery_days} days</div>
+                          </div>
+                          <span class="badge ${p.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}" style="font-size:0.7rem">${p.status}</span>
+                        </div>
+
+                        <div style="display:flex;gap:8px">
+                          <button class="btn btn-sm btn-outline" style="flex:1" onclick="AdminPortal.openEditPackageModal('${p.id}')">Edit</button>
+                          <button class="btn btn-sm btn-outline" onclick="AdminPortal.togglePackageStatus('${p.id}', '${p.status}')">
+                            ${p.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      if (window.lucide) window.lucide.createIcons();
+    } catch (err) {
+      console.error(err);
+      const viewEl = document.getElementById('admin-services-catalogue-view');
+      if (viewEl) viewEl.innerHTML = `<div style="color:var(--accent-danger)">Error loading catalogue.</div>`;
+    }
+  },
+
+  async loadSmmContractsData() {
+    try {
+      const res = await API.get('/smm/contracts');
+      const contracts = res.contracts || [];
+      const tableWrap = document.getElementById('admin-smm-contracts-table');
+      if (!tableWrap) return;
+
+      if (contracts.length === 0) {
+        tableWrap.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)">No active social media retainer contracts found.</div>`;
+        return;
+      }
+
+      tableWrap.innerHTML = `
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Project Code</th>
+                <th>Client</th>
+                <th>Billing Cycle</th>
+                <th>Monthly Retainer</th>
+                <th>Deliverable Quotas</th>
+                <th>Target Platforms</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${contracts.map(c => `
+                <tr>
+                  <td style="font-weight:700">${c.project_code}</td>
+                  <td>
+                    <div><strong>${c.client_name}</strong></div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">${c.client_email}</div>
+                  </td>
+                  <td>${c.billing_interval} (Next: ${new Date(c.next_billing_date).toLocaleDateString()})</td>
+                  <td style="font-weight:700;color:var(--accent-primary)">
+                    ${State.formatCurrency(c.monthly_fee, c.currency)}
+                  </td>
+                  <td>
+                    <div style="font-size:0.8rem">
+                      <span>• ${c.quota_static_posts} Posts</span> | 
+                      <span>• ${c.quota_video_reels} Reels</span> | 
+                      <span>• ${c.quota_stories} Stories</span>
+                    </div>
+                  </td>
+                  <td style="font-size:0.85rem">${c.target_platforms}</td>
+                  <td><span class="badge badge-success">${c.contract_status}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+    } catch (err) {
+      console.error(err);
+    }
+  },
+
+  async openCreatePackageModal() {
+    Modal.open({
+      title: 'Create Service Package',
+      size: 'md',
+      bodyHtml: `
+        <form id="admin-create-package-form">
+          <div class="form-group">
+            <label class="form-label">Service Discipline *</label>
+            <select id="pkg-create-service" class="form-control" required>
+              <option value="srv-video">Video Editing & Post-Production</option>
+              <option value="srv-web">Website Development & Engineering</option>
+              <option value="srv-thumb">Thumbnail & Graphic Design</option>
+              <option value="srv-smm">Social Media Management & Growth</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Package Title *</label>
+            <input type="text" id="pkg-create-title" class="form-control" placeholder="e.g. Next.js SaaS Website or Viral YouTube Shorts Pack" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description / Deliverables Scope</label>
+            <textarea id="pkg-create-desc" class="form-control" placeholder="Summary of what is included in this package..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Base Price USD ($) *</label>
+              <input type="number" step="0.01" id="pkg-create-usd" class="form-control" placeholder="150.00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Base Price INR (₹) *</label>
+              <input type="number" step="0.01" id="pkg-create-inr" class="form-control" placeholder="10000.00" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Estimated Turnaround (Days) *</label>
+              <input type="number" id="pkg-create-days" class="form-control" value="3" min="1" required>
+            </div>
+            <div class="form-group" style="display:flex;align-items:center;padding-top:28px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="checkbox" id="pkg-create-popular">
+                <span style="font-size:0.85rem;font-weight:600">Feature as Popular Package</span>
+              </label>
+            </div>
+          </div>
+        </form>
+      `,
+      footerHtml: `
+        <button class="btn btn-secondary" onclick="Modal.close()">Cancel</button>
+        <button class="btn btn-primary" onclick="AdminPortal.saveCreatePackage()">
+          Create Package
+        </button>
+      `
+    });
+  },
+
+  async saveCreatePackage() {
+    try {
+      const service_id = document.getElementById('pkg-create-service')?.value;
+      const title = document.getElementById('pkg-create-title')?.value?.trim();
+      const description = document.getElementById('pkg-create-desc')?.value?.trim();
+      const base_price_usd = parseFloat(document.getElementById('pkg-create-usd')?.value || 0);
+      const base_price_inr = parseFloat(document.getElementById('pkg-create-inr')?.value || 0);
+      const estimated_delivery_days = parseInt(document.getElementById('pkg-create-days')?.value, 10) || 3;
+      const is_popular = document.getElementById('pkg-create-popular')?.checked ? 1 : 0;
+
+      if (!service_id || !title || base_price_usd <= 0) {
+        Toast.error('Please complete service discipline, package title, and base pricing.');
+        return;
+      }
+
+      await API.post('/services/packages', {
+        service_id,
+        title,
+        description,
+        base_price_usd,
+        base_price_inr,
+        estimated_delivery_days,
+        is_popular
+      });
+
+      Toast.success('Service package created successfully!');
+      Modal.close();
+      this.loadServicesData();
+    } catch (err) {
+      console.error(err);
+      Toast.error(err.message || 'Failed to create package.');
+    }
+  },
+
+  async openEditPackageModal(packageId) {
+    try {
+      const res = await API.get(`/services/packages/${packageId}`);
+      const pkg = res.package;
+      if (!pkg) return;
+
+      Modal.open({
+        title: `Edit Package: ${pkg.title}`,
+        size: 'md',
+        bodyHtml: `
+          <form id="admin-edit-package-form">
+            <div class="form-group">
+              <label class="form-label">Package Title *</label>
+              <input type="text" id="pkg-edit-title" class="form-control" value="${pkg.title}" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Description / Deliverables Scope</label>
+              <textarea id="pkg-edit-desc" class="form-control">${pkg.description || ''}</textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Base Price USD ($) *</label>
+                <input type="number" step="0.01" id="pkg-edit-usd" class="form-control" value="${pkg.base_price_usd}" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Base Price INR (₹) *</label>
+                <input type="number" step="0.01" id="pkg-edit-inr" class="form-control" value="${pkg.base_price_inr}" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Estimated Turnaround (Days) *</label>
+                <input type="number" id="pkg-edit-days" class="form-control" value="${pkg.estimated_delivery_days}" min="1" required>
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;padding-top:28px">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="checkbox" id="pkg-edit-popular" ${pkg.is_popular ? 'checked' : ''}>
+                  <span style="font-size:0.85rem;font-weight:600">Feature as Popular Package</span>
+                </label>
+              </div>
+            </div>
+          </form>
+        `,
+        footerHtml: `
+          <button class="btn btn-secondary" onclick="Modal.close()">Cancel</button>
+          <button class="btn btn-primary" onclick="AdminPortal.saveEditPackage('${packageId}')">
+            Save Changes
+          </button>
+        `
+      });
+    } catch (err) {
+      console.error(err);
+      Toast.error('Could not open package edit modal.');
+    }
+  },
+
+  async saveEditPackage(packageId) {
+    try {
+      const title = document.getElementById('pkg-edit-title')?.value?.trim();
+      const description = document.getElementById('pkg-edit-desc')?.value?.trim();
+      const base_price_usd = parseFloat(document.getElementById('pkg-edit-usd')?.value || 0);
+      const base_price_inr = parseFloat(document.getElementById('pkg-edit-inr')?.value || 0);
+      const estimated_delivery_days = parseInt(document.getElementById('pkg-edit-days')?.value, 10) || 3;
+      const is_popular = document.getElementById('pkg-edit-popular')?.checked ? 1 : 0;
+
+      await API.put(`/services/packages/${packageId}`, {
+        title,
+        description,
+        base_price_usd,
+        base_price_inr,
+        estimated_delivery_days,
+        is_popular
+      });
+
+      Toast.success('Package updated successfully!');
+      Modal.close();
+      this.loadServicesData();
+    } catch (err) {
+      console.error(err);
+      Toast.error(err.message || 'Failed to update package.');
+    }
+  },
+
+  async togglePackageStatus(packageId, currentStatus) {
+    try {
+      const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      await API.put(`/services/packages/${packageId}`, { status: newStatus });
+      Toast.success(`Package status changed to ${newStatus}.`);
+      this.loadServicesData();
+    } catch (err) {
+      console.error(err);
+      Toast.error('Failed to change package status.');
     }
   }
 };

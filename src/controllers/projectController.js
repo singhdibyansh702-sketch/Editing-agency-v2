@@ -29,11 +29,14 @@ async function getNextProjectCode() {
 async function getProjects(req, res, next) {
   try {
     const user = req.user;
-    const { status, currency, search } = req.query;
+    const { status, currency, search, service_code } = req.query;
 
     let sql = `
       SELECT 
         p.*,
+        s.name AS service_name,
+        s.icon AS service_icon,
+        sp.title AS package_title,
         cu.name AS client_name,
         cu.email AS client_email,
         cp.company_name AS client_company,
@@ -47,6 +50,8 @@ async function getProjects(req, res, next) {
         (SELECT deduction_reason FROM payments WHERE project_id = p.id AND type = 'EDITOR_PAYMENT' AND deduction_amount > 0 ORDER BY id DESC LIMIT 1) AS deduction_reason,
         COALESCE((SELECT COUNT(*) FROM payments WHERE project_id = p.id AND type = 'CLIENT_PAYMENT' AND status = 'PENDING_VERIFICATION'), 0) AS pending_client_payments
       FROM projects p
+      LEFT JOIN services s ON p.service_code = s.code
+      LEFT JOIN service_packages sp ON p.package_id = sp.id
       LEFT JOIN users cu ON p.client_id = cu.id
       LEFT JOIN client_profiles cp ON cu.id = cp.user_id
       LEFT JOIN users eu ON p.editor_id = eu.id
@@ -61,8 +66,8 @@ async function getProjects(req, res, next) {
       sql += ' AND p.client_id = ?';
       params.push(user.id);
     } else if (user.role === 'EDITOR') {
-      sql += ' AND p.editor_id = ?';
-      params.push(user.id);
+      sql += ' AND (p.editor_id = ? OR p.team_member_id = ?)';
+      params.push(user.id, user.id);
     }
 
     // Status filter
@@ -75,6 +80,12 @@ async function getProjects(req, res, next) {
     if (currency && currency !== 'ALL') {
       sql += ' AND p.currency = ?';
       params.push(currency);
+    }
+
+    // Service Code filter
+    if (service_code && service_code !== 'ALL') {
+      sql += ' AND p.service_code = ?';
+      params.push(service_code);
     }
 
     // Search query
@@ -139,6 +150,9 @@ async function getProjectById(req, res, next) {
     const [rows] = await db.query(`
       SELECT 
         p.*,
+        s.name AS service_name,
+        s.icon AS service_icon,
+        sp.title AS package_title,
         cu.name AS client_name,
         cu.email AS client_email,
         cp.company_name AS client_company,
@@ -152,6 +166,8 @@ async function getProjectById(req, res, next) {
         (SELECT deduction_reason FROM payments WHERE project_id = p.id AND type = 'EDITOR_PAYMENT' AND deduction_amount > 0 ORDER BY id DESC LIMIT 1) AS deduction_reason,
         COALESCE((SELECT COUNT(*) FROM payments WHERE project_id = p.id AND type = 'CLIENT_PAYMENT' AND status = 'PENDING_VERIFICATION'), 0) AS pending_client_payments
       FROM projects p
+      LEFT JOIN services s ON p.service_code = s.code
+      LEFT JOIN service_packages sp ON p.package_id = sp.id
       LEFT JOIN users cu ON p.client_id = cu.id
       LEFT JOIN client_profiles cp ON cu.id = cp.user_id
       LEFT JOIN users eu ON p.editor_id = eu.id
@@ -174,7 +190,7 @@ async function getProjectById(req, res, next) {
     if (clientPaid >= clientPrice && clientPrice > 0) clientPayStatus = 'PAID';
     else if (clientPaid > 0) clientPayStatus = 'PARTIALLY_PAID';
 
-    const editorPayment = parseFloat(project.editor_payment || 0);
+    const editorPayment = parseFloat(project.team_payout || project.editor_payment || 0);
     const editorPaid = parseFloat(project.editor_paid_amount || 0);
     const editorDeduction = parseFloat(project.editor_deduction_amount || 0);
     const editorBal = Math.max(0, +(editorPayment - (editorPaid + editorDeduction)).toFixed(2));
@@ -191,9 +207,49 @@ async function getProjectById(req, res, next) {
     if (user.role === 'CLIENT' && project.client_id !== user.id) {
       return res.status(403).json({ success: false, message: 'Access denied to this project.' });
     }
-    if (user.role === 'EDITOR' && project.editor_id !== user.id) {
+    if (user.role === 'EDITOR' && project.editor_id !== user.id && project.team_member_id !== user.id) {
       return res.status(403).json({ success: false, message: 'Access denied to this project.' });
     }
+
+    // Fetch polymorphic service details
+    let serviceDetails = null;
+    const sCode = project.service_code || 'VIDEO_EDITING';
+    if (sCode === 'WEBSITE_DEV') {
+      const [wRows] = await db.query('SELECT * FROM website_project_details WHERE project_id = ? LIMIT 1', [id]);
+      if (wRows && wRows.length > 0) serviceDetails = wRows[0];
+    } else if (sCode === 'THUMBNAIL_DESIGN') {
+      const [tRows] = await db.query('SELECT * FROM thumbnail_project_details WHERE project_id = ? LIMIT 1', [id]);
+      if (tRows && tRows.length > 0) serviceDetails = tRows[0];
+    } else if (sCode === 'SOCIAL_MEDIA') {
+      const [sRows] = await db.query('SELECT * FROM social_media_contracts WHERE project_id = ? LIMIT 1', [id]);
+      if (sRows && sRows.length > 0) {
+        serviceDetails = sRows[0];
+        const [cRows] = await db.query('SELECT * FROM content_calendars WHERE contract_id = ? ORDER BY year DESC, month DESC', [serviceDetails.id]);
+        serviceDetails.calendars = cRows || [];
+      }
+    } else {
+      const [vRows] = await db.query('SELECT * FROM video_project_details WHERE project_id = ? LIMIT 1', [id]);
+      if (vRows && vRows.length > 0) serviceDetails = vRows[0];
+    }
+    project.service_details = serviceDetails;
+    if (sCode === 'WEBSITE_DEV') project.website_details = serviceDetails;
+    else if (sCode === 'THUMBNAIL_DESIGN') project.thumbnail_details = serviceDetails;
+    else if (sCode === 'SOCIAL_MEDIA') project.smm_details = serviceDetails;
+    else project.video_details = serviceDetails;
+
+    // Fetch deliverables
+    const [deliverables] = await db.query(`
+      SELECT pd.*, u.name AS author_name 
+      FROM project_deliverables pd
+      LEFT JOIN users u ON pd.author_user_id = u.id
+      WHERE pd.project_id = ?
+      ORDER BY pd.version_number DESC, pd.created_at DESC
+    `, [id]);
+    project.deliverables = deliverables || [];
+
+    // Fetch invoice if exists
+    const [invoices] = await db.query('SELECT * FROM invoices WHERE project_id = ? ORDER BY created_at DESC LIMIT 1', [id]);
+    project.invoice = (invoices && invoices.length > 0) ? invoices[0] : null;
 
     // Fetch submissions
     const [submissions] = await db.query(
@@ -235,6 +291,8 @@ async function createProject(req, res, next) {
       title,
       description,
       video_type,
+      service_code,
+      package_id,
       editing_requirements,
       reference_link,
       spec_doc_url,
@@ -242,15 +300,28 @@ async function createProject(req, res, next) {
       client_budget,
       client_id,
       editor_id,
+      team_member_id,
       client_price,
       editor_payment,
+      team_payout,
       admin_quote_note,
       deadline,
-      status
+      status,
+      video_details,
+      website_details,
+      thumbnail_details,
+      smm_details
     } = req.body;
 
-    if (!title || !video_type) {
-      return res.status(400).json({ success: false, message: 'Project title and video type are required.' });
+    const sCode = (service_code || 'VIDEO_EDITING').toUpperCase();
+    const effectiveVideoType = video_type || (
+      sCode === 'WEBSITE_DEV' ? 'Website Development' :
+      sCode === 'THUMBNAIL_DESIGN' ? 'Thumbnail Design' :
+      sCode === 'SOCIAL_MEDIA' ? 'Social Media Retainer' : 'Video Production'
+    );
+
+    if (!title || (!video_type && !service_code)) {
+      return res.status(400).json({ success: false, message: 'Project title and service/category are required.' });
     }
 
     const projectId = generateId('prj');
@@ -261,7 +332,9 @@ async function createProject(req, res, next) {
     let actualStatus = 'Pending Approval';
     let actualClientPrice = 0.00;
     let actualEditorId = null;
+    let actualTeamMemberId = null;
     let actualEditorPayment = 0.00;
+    let actualTeamPayout = 0.00;
     let actualQuoteNote = null;
 
     if (user.role === 'ADMIN') {
@@ -271,24 +344,28 @@ async function createProject(req, res, next) {
       actualClientId = client_id;
       actualStatus = status || 'In Progress';
       actualClientPrice = parseFloat(client_price) || 0.00;
-      actualEditorId = editor_id || null;
-      actualEditorPayment = parseFloat(editor_payment) || 0.00;
+      actualEditorId = editor_id || team_member_id || null;
+      actualTeamMemberId = actualEditorId;
+      actualEditorPayment = parseFloat(editor_payment) || parseFloat(team_payout) || 0.00;
+      actualTeamPayout = actualEditorPayment;
       actualQuoteNote = admin_quote_note || null;
     }
 
     await db.query(
       `INSERT INTO projects (
-        id, project_code, title, description, video_type, editing_requirements,
-        reference_link, spec_doc_url, currency, client_budget, client_price,
-        admin_quote_note, client_id, editor_id, editor_payment, status,
-        deadline, start_date
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, project_code, title, description, video_type, service_code, package_id,
+        editing_requirements, reference_link, spec_doc_url, currency, client_budget,
+        client_price, admin_quote_note, client_id, editor_id, team_member_id,
+        editor_payment, team_payout, is_recurring, status, deadline, start_date
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         projectId,
         projectCode,
         title.trim(),
         description || null,
-        video_type,
+        effectiveVideoType,
+        sCode,
+        package_id || null,
         editing_requirements || null,
         reference_link || null,
         spec_doc_url || null,
@@ -298,12 +375,108 @@ async function createProject(req, res, next) {
         actualQuoteNote,
         actualClientId,
         actualEditorId,
+        actualTeamMemberId,
         actualEditorPayment,
+        actualTeamPayout,
+        sCode === 'SOCIAL_MEDIA' ? 1 : 0,
         actualStatus,
         deadline || null,
         user.role === 'ADMIN' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
       ]
     );
+
+    // Save polymorphic service extension details
+    try {
+      if (sCode === 'WEBSITE_DEV') {
+        const wd = website_details || {};
+        await db.query(`
+          INSERT INTO website_project_details (
+            project_id, website_type, page_count, tech_stack, figma_url, content_provided,
+            domain_name, domain_status, hosting_provider, repository_url, staging_url, production_url
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          projectId,
+          wd.website_type || 'Landing Page',
+          parseInt(wd.page_count, 10) || 1,
+          wd.tech_stack || 'React, Tailwind CSS, Node.js',
+          wd.figma_url || reference_link || null,
+          wd.content_provided || 'CLIENT_PROVIDED',
+          wd.domain_name || null,
+          wd.domain_status || 'ALREADY_OWNED',
+          wd.hosting_provider || 'Vercel / Cloudflare',
+          wd.repository_url || null,
+          wd.staging_url || null,
+          wd.production_url || null
+        ]);
+      } else if (sCode === 'THUMBNAIL_DESIGN') {
+        const td = thumbnail_details || {};
+        await db.query(`
+          INSERT INTO thumbnail_project_details (
+            project_id, thumbnail_type, quantity, title_hook_text, brand_guidelines_url,
+            source_assets_url, target_dimensions, ab_testing_variations
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          projectId,
+          td.thumbnail_type || 'YouTube Thumbnail',
+          parseInt(td.quantity, 10) || 1,
+          td.title_hook_text || title.trim(),
+          td.brand_guidelines_url || spec_doc_url || null,
+          td.source_assets_url || reference_link || null,
+          td.target_dimensions || '1280x720',
+          td.ab_testing_variations ? 1 : 0
+        ]);
+      } else if (sCode === 'SOCIAL_MEDIA') {
+        const smd = smm_details || {};
+        const contractId = `smc-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+        const startDate = new Date();
+        const nextBilling = new Date(startDate);
+        nextBilling.setMonth(nextBilling.getMonth() + 1);
+
+        await db.query(`
+          INSERT INTO social_media_contracts (
+            id, project_id, client_id, billing_interval, monthly_fee, currency,
+            start_date, next_billing_date, contract_status, quota_static_posts,
+            quota_video_reels, quota_stories, target_platforms, brand_voice_notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)
+        `, [
+          contractId,
+          projectId,
+          actualClientId,
+          smd.billing_interval || 'MONTHLY',
+          actualClientPrice || parseFloat(client_budget) || 0.00,
+          curr,
+          startDate.toISOString().slice(0, 10),
+          nextBilling.toISOString().slice(0, 10),
+          parseInt(smd.quota_static_posts, 10) || 12,
+          parseInt(smd.quota_video_reels, 10) || 4,
+          parseInt(smd.quota_stories, 10) || 8,
+          smd.target_platforms || 'Instagram, LinkedIn, YouTube',
+          smd.brand_voice_notes || editing_requirements || null
+        ]);
+
+        const calId = `cal-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+        await db.query(`
+          INSERT INTO content_calendars (id, contract_id, month, year, status)
+          VALUES (?, ?, ?, ?, 'PLANNING')
+        `, [calId, contractId, startDate.getMonth() + 1, startDate.getFullYear()]);
+      } else {
+        const vd = video_details || {};
+        await db.query(`
+          INSERT INTO video_project_details (
+            project_id, aspect_ratio, target_duration, raw_footage_url, audio_specs, captions_required
+          ) VALUES (?, ?, ?, ?, ?, ?)
+        `, [
+          projectId,
+          vd.aspect_ratio || '16:9',
+          vd.target_duration || '60 seconds',
+          vd.raw_footage_url || reference_link || null,
+          vd.audio_specs || '-14 LUFS standard broadcast',
+          vd.captions_required !== undefined ? (vd.captions_required ? 1 : 0) : 1
+        ]);
+      }
+    } catch (detErr) {
+      console.warn('[Project] Non-critical error saving service details:', detErr.message);
+    }
 
     // Process advance payment if provided by client
     let advancePaymentCreated = false;
@@ -435,7 +608,9 @@ async function reviewAndQuoteProject(req, res, next) {
         client_price = ?,
         admin_quote_note = ?,
         editor_id = ?,
+        team_member_id = ?,
         editor_payment = ?,
+        team_payout = ?,
         deadline = COALESCE(?, deadline),
         status = ?,
         start_date = COALESCE(start_date, CURRENT_TIMESTAMP),
@@ -445,12 +620,34 @@ async function reviewAndQuoteProject(req, res, next) {
         finalClientPrice,
         admin_quote_note !== undefined ? admin_quote_note : currentProject.admin_quote_note,
         assignedEditorId,
+        assignedEditorId,
+        finalEditorPayment,
         finalEditorPayment,
         deadline || null,
         newStatus,
         id
       ]
     );
+
+    // Auto-generate invoice if client price > 0 and no invoice exists
+    if (finalClientPrice > 0) {
+      try {
+        const [invCheck] = await db.query('SELECT id FROM invoices WHERE project_id = ? LIMIT 1', [id]);
+        if (!invCheck || invCheck.length === 0) {
+          const invId = `inv-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+          const [invCount] = await db.query('SELECT COUNT(*) AS total FROM invoices');
+          const invNum = `INV-${1001 + (invCount[0]?.total || 0)}`;
+          const dueDate = new Date();
+          dueDate.setDate(dueDate.getDate() + 7);
+          await db.query(`
+            INSERT INTO invoices (id, invoice_number, project_id, client_id, amount, currency, status, due_date)
+            VALUES (?, ?, ?, ?, ?, ?, 'ISSUED', ?)
+          `, [invId, invNum, id, currentProject.client_id, finalClientPrice, currentProject.currency || 'USD', dueDate.toISOString().slice(0, 10)]);
+        }
+      } catch (invErr) {
+        console.warn('[Invoice] Auto-generation notice:', invErr.message);
+      }
+    }
 
     const currencySymbol = currentProject.currency === 'INR' ? '₹' : '$';
 
@@ -525,7 +722,7 @@ async function submitCut(req, res, next) {
     }
 
     const project = projects[0];
-    if (user.role === 'EDITOR' && project.editor_id !== user.id) {
+    if (user.role === 'EDITOR' && project.editor_id !== user.id && project.team_member_id !== user.id) {
       return res.status(403).json({ success: false, message: 'You are not assigned to this project.' });
     }
 
@@ -583,6 +780,69 @@ async function submitCut(req, res, next) {
     res.status(201).json({
       success: true,
       message: `Cut Version ${version} submitted successfully! Admin has been notified for quality review.`
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ==========================================
+// MULTI-SERVICE DELIVERABLE SUBMISSION
+// ==========================================
+
+async function submitDeliverable(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { deliverable_type, primary_url, preview_thumbnail_url, notes } = req.body;
+    const user = req.user;
+
+    if (!primary_url || !deliverable_type) {
+      return res.status(400).json({ success: false, message: 'Primary URL and deliverable type are required.' });
+    }
+
+    const [projects] = await db.query('SELECT * FROM projects WHERE id = ?', [id]);
+    if (!projects || projects.length === 0) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
+    }
+
+    const project = projects[0];
+    if (user.role === 'EDITOR' && project.editor_id !== user.id && project.team_member_id !== user.id) {
+      return res.status(403).json({ success: false, message: 'You are not assigned to this project.' });
+    }
+
+    const [countRows] = await db.query('SELECT COUNT(*) AS total FROM project_deliverables WHERE project_id = ?', [id]);
+    const nextVer = (countRows[0]?.total || 0) + 1;
+    const delivId = `dlv-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+    const status = user.role === 'ADMIN' ? 'APPROVED' : 'PENDING_ADMIN';
+
+    await db.query(`
+      INSERT INTO project_deliverables (
+        id, project_id, author_user_id, version_number, deliverable_type,
+        primary_url, preview_thumbnail_url, notes, approval_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      delivId,
+      id,
+      user.id,
+      nextVer,
+      deliverable_type,
+      primary_url.trim(),
+      preview_thumbnail_url || null,
+      notes || null,
+      status
+    ]);
+
+    if (user.role === 'ADMIN') {
+      await db.query('UPDATE projects SET final_delivery_link = ? WHERE id = ?', [primary_url.trim(), id]);
+    } else {
+      await db.query('UPDATE projects SET status = "Submitted for Review", updated_at = CURRENT_TIMESTAMP WHERE id = ?', [id]);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Deliverable submitted successfully.',
+      deliverableId: delivId,
+      version: nextVer
     });
   } catch (err) {
     next(err);
@@ -1001,7 +1261,7 @@ async function acceptAssignment(req, res, next) {
     }
     const project = existing[0];
 
-    if (project.editor_id !== user.id) {
+    if (project.editor_id !== user.id && project.team_member_id !== user.id) {
       return res.status(403).json({ success: false, message: 'You are not assigned to this project.' });
     }
 
@@ -1273,6 +1533,7 @@ module.exports = {
   deleteProject,
   updateProject,
   acceptAssignment,
+  submitDeliverable,
   clientRequestRevision,
   clientApproveDelivery,
   submitClientPayment

@@ -27,7 +27,7 @@ function sanitizeProject(project, viewerRole) {
   const p = { ...project };
 
   if (viewerRole === 'CLIENT') {
-    // Strictly erase all editor information, rates, and agency margins
+    // Strictly erase all editor/team member information, rates, and agency margins
     delete p.editor_id;
     delete p.editor_name;
     delete p.editor_email;
@@ -38,6 +38,11 @@ function sanitizeProject(project, viewerRole) {
     delete p.editor_paid_amount;
     delete p.editor_remaining_balance;
     delete p.editor_payment_status;
+    delete p.team_member_id;
+    delete p.team_member_name;
+    delete p.team_member_email;
+    delete p.team_member_phone;
+    delete p.team_payout;
     delete p.net_margin;
     delete p.margin_percentage;
     delete p.realized_profit;
@@ -61,9 +66,22 @@ function sanitizeProject(project, viewerRole) {
   } else if (viewerRole === 'ADMIN') {
     // Admin computes margins
     const clientPrice = parseFloat(p.client_price || 0);
-    const editorPayment = parseFloat(p.editor_payment || 0);
+    const editorPayment = parseFloat(p.team_payout || p.editor_payment || 0);
     p.net_margin = +(clientPrice - editorPayment).toFixed(2);
     p.margin_percentage = clientPrice > 0 ? +((p.net_margin / clientPrice) * 100).toFixed(1) : 0;
+  }
+
+  // Sanitize nested deliverables
+  if (Array.isArray(p.deliverables)) {
+    p.deliverables = p.deliverables.map(d => {
+      const cleanD = { ...d };
+      if (viewerRole === 'CLIENT') {
+        delete cleanD.author_user_id;
+        delete cleanD.author_name;
+        delete cleanD.author_email;
+      }
+      return cleanD;
+    });
   }
 
   return p;

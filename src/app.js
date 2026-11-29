@@ -17,6 +17,9 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const auditRoutes = require('./routes/auditRoutes');
 const videoRoutes = require('./routes/videoRoutes');
 const portfolioRoutes = require('./routes/portfolioRoutes');
+const serviceRoutes = require('./routes/serviceRoutes');
+const smmRoutes = require('./routes/smmRoutes');
+const invoiceRoutes = require('./routes/invoiceRoutes');
 
 const app = express();
 
@@ -68,6 +71,9 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/video', videoRoutes);
 app.use('/api/portfolio', portfolioRoutes);
+app.use('/api/services', serviceRoutes);
+app.use('/api/smm', smmRoutes);
+app.use('/api/invoices', invoiceRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

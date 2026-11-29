@@ -6,16 +6,40 @@
 
 const ClientPortal = {
   selectedCurrency: 'USD',
+  activeServiceCode: 'VIDEO_EDITING',
+  selectedPackageId: null,
+  catalogServices: [],
+
+  getServiceBadge(serviceCode) {
+    switch (serviceCode) {
+      case 'WEBSITE_DEV':
+        return `<span class="badge" style="background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="globe" style="width:12px;height:12px"></i> Web Dev
+        </span>`;
+      case 'THUMBNAIL_DESIGN':
+        return `<span class="badge" style="background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="image" style="width:12px;height:12px"></i> Thumbnail
+        </span>`;
+      case 'SOCIAL_MEDIA':
+        return `<span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="share-2" style="width:12px;height:12px"></i> SMM Retainer
+        </span>`;
+      default:
+        return `<span class="badge" style="background:rgba(59,130,246,0.12);color:#3b82f6;border:1px solid rgba(59,130,246,0.25);font-size:0.75rem;display:inline-flex;align-items:center;gap:4px">
+          <i data-lucide="video" style="width:12px;height:12px"></i> Video Edit
+        </span>`;
+    }
+  },
 
   async renderOverview(container) {
     container.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
         <div>
-          <h1 class="page-title">Creator Dashboard</h1>
-          <p class="card-subtitle">Manage video production requests, quotes, active projects, and final 4K master downloads.</p>
+          <h1 class="page-title">Creator & Business Dashboard</h1>
+          <p class="card-subtitle">Manage multi-service requests, web development, video productions, and creative deliverables.</p>
         </div>
         <button class="btn btn-primary" onclick="ClientPortal.openNewRequestModal()">
-          <i data-lucide="video" style="width:16px;height:16px"></i> Submit New Video Request
+          <i data-lucide="plus-circle" style="width:16px;height:16px"></i> Submit New Project Request
         </button>
       </div>
 
@@ -26,8 +50,8 @@ const ClientPortal = {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">My Video Productions</h2>
-            <p class="card-subtitle">Real-time status updates, approved quotes, and final delivery links.</p>
+            <h2 class="card-title">My Projects & Creative Retainers</h2>
+            <p class="card-subtitle">Real-time status tracking, milestone proofs, staging links, and finalized deliverables.</p>
           </div>
         </div>
         <div id="client-projects-list">Loading productions...</div>
@@ -104,14 +128,16 @@ const ClientPortal = {
             <div style="border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;background:var(--bg-card);transition:all var(--transition-fast)">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
                 <div>
-                  <div style="display:flex;align-items:center;gap:10px">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                     <h3 style="font-size:1.15rem;font-weight:700">${p.title}</h3>
                     <span style="font-size:0.8rem;font-weight:700;color:var(--text-muted);background:var(--bg-tertiary);padding:2px 8px;border-radius:var(--radius-sm)">
                       ${p.project_code}
                     </span>
+                    ${ClientPortal.getServiceBadge(p.service_code)}
+                    ${p.package_title ? `<span class="badge" style="background:var(--bg-tertiary);color:var(--text-secondary);font-size:0.75rem">${p.package_title}</span>` : ''}
                   </div>
                   <div style="font-size:0.85rem;color:var(--text-secondary);margin-top:4px">
-                    Video Type: <strong>${p.video_type}</strong> | Submitted: <strong>${State.formatDate(p.created_at)}</strong> | Target Deadline: <strong>${State.formatDate(p.deadline)}</strong>
+                    Category: <strong>${p.video_type || p.service_name || 'Creative Production'}</strong> | Submitted: <strong>${State.formatDate(p.created_at)}</strong> | Target Deadline: <strong>${State.formatDate(p.deadline)}</strong>
                   </div>
                 </div>
 
@@ -259,14 +285,22 @@ const ClientPortal = {
                   ` : ''}
                 </div>
 
-                <div style="display:flex;gap:10px">
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  ${p.service_code === 'SOCIAL_MEDIA' ? `
+                    <button type="button" class="btn btn-sm btn-outline" style="color:var(--accent-warning);border-color:rgba(245,158,11,0.3)" onclick="ClientPortal.openCalendarModal('${p.id}')">
+                      <i data-lucide="calendar" style="width:14px;height:14px"></i> Content Calendar
+                    </button>
+                  ` : ''}
+                  <button type="button" class="btn btn-sm btn-outline" onclick="ClientPortal.openInvoice('${p.id}')">
+                    <i data-lucide="receipt" style="width:14px;height:14px"></i> Official Invoice
+                  </button>
                   ${p.status === 'Pending Approval' ? `
                     <button type="button" class="btn btn-sm btn-outline" onclick="ClientPortal.openEditRequestModal('${p.id}')">
                       <i data-lucide="edit-3" style="width:14px;height:14px"></i> Edit Request
                     </button>
                   ` : ''}
                   <a href="#chat" class="btn btn-sm btn-outline">
-                    <i data-lucide="message-square" style="width:14px;height:14px"></i> Chat with Agency Admin
+                    <i data-lucide="message-square" style="width:14px;height:14px"></i> Chat
                   </a>
                   <button type="button" class="btn btn-sm btn-outline" style="color:var(--accent-danger);border-color:rgba(239,68,68,0.3)" onclick="ClientPortal.confirmDeleteProject('${p.id}', '${(p.title || '').replace(/'/g, "\\'")}')">
                     <i data-lucide="trash-2" style="width:14px;height:14px"></i> Delete
@@ -285,38 +319,76 @@ const ClientPortal = {
   },
 
   // ==========================================
-  // SUBMIT NEW EDITING REQUEST (DUAL CURRENCY)
+  // MULTI-SERVICE PROJECT REQUEST WIZARD
   // ==========================================
-  openNewRequestModal() {
+  async openNewRequestModal() {
     this.selectedCurrency = 'USD';
+    this.activeServiceCode = 'VIDEO_EDITING';
+    this.selectedPackageId = null;
+
+    try {
+      const res = await API.get('/services');
+      if (res && res.services) {
+        this.catalogServices = res.services;
+      }
+    } catch (e) {
+      console.warn('Could not load services catalogue:', e);
+    }
 
     Modal.open({
-      title: 'Submit New Video Editing Request',
+      title: 'Submit New Agency Project Request',
       size: 'lg',
       bodyHtml: `
         <form id="client-new-request-form">
+          <!-- Step 1: Select Service Category -->
+          <div style="margin-bottom:18px">
+            <label class="form-label">Select Service Discipline *</label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px" id="req-service-tabs">
+              <button type="button" class="btn btn-outline active" id="tab-srv-video" onclick="ClientPortal.switchService('VIDEO_EDITING')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;font-weight:700">
+                <i data-lucide="video" style="width:16px;height:16px"></i> Video Editing
+              </button>
+              <button type="button" class="btn btn-outline" id="tab-srv-web" onclick="ClientPortal.switchService('WEBSITE_DEV')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;font-weight:700">
+                <i data-lucide="globe" style="width:16px;height:16px"></i> Website Dev
+              </button>
+              <button type="button" class="btn btn-outline" id="tab-srv-thumb" onclick="ClientPortal.switchService('THUMBNAIL_DESIGN')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;font-weight:700">
+                <i data-lucide="image" style="width:16px;height:16px"></i> Thumbnail
+              </button>
+              <button type="button" class="btn btn-outline" id="tab-srv-smm" onclick="ClientPortal.switchService('SOCIAL_MEDIA')" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;font-weight:700">
+                <i data-lucide="share-2" style="width:16px;height:16px"></i> Social Media
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Package Recommendation / Scope -->
+          <div id="req-package-selector-wrap" style="background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px;margin-bottom:18px">
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span>Select Service Package (Optional)</span>
+              <span style="font-size:0.75rem;color:var(--text-muted)">Auto-fills standard turnaround and base pricing</span>
+            </label>
+            <div id="req-packages-container"></div>
+          </div>
+
+          <!-- General Details -->
           <div class="form-group">
-            <label class="form-label">Project Title *</label>
-            <input type="text" id="req-title" class="form-control" placeholder="e.g. YouTube Product Launch Explainer (Episode 4)" required>
+            <label class="form-label">Project Title / Campaign Name *</label>
+            <input type="text" id="req-title" class="form-control" placeholder="e.g. Q4 Growth SaaS Landing Page or YouTube Explainer (Ep. 4)" required>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Video Type / Category *</label>
-              <select id="req-type" class="form-control" required>
-                <option value="YouTube Explainer">YouTube Explainer / Deep-Dive</option>
-                <option value="Reels / TikTok">Reels / TikTok / Shorts (9:16 Vertical)</option>
-                <option value="SaaS Showcase">SaaS Product Showcase / Walkthrough</option>
-                <option value="Commercial">Commercial / Brand Advertisement</option>
-                <option value="Documentary">Documentary / Cinematic Film</option>
-                <option value="Podcast">Podcast Video Multi-Cam Edit</option>
-              </select>
+              <label class="form-label">Category / Scope Label</label>
+              <input type="text" id="req-type" class="form-control" placeholder="e.g. YouTube Explainer, SaaS Landing Page, 5x Thumbnail Pack">
             </div>
 
             <div class="form-group">
               <label class="form-label">Target Delivery Deadline</label>
               <input type="date" id="req-deadline" class="form-control">
             </div>
+          </div>
+
+          <!-- Step 3: Dynamic Service-Specific Fields -->
+          <div id="service-specific-intake-fields" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:16px;margin-bottom:18px">
+            <!-- Dynamically populated by renderServiceSpecificFields() -->
           </div>
 
           <!-- Currency & Budget Negotiation -->
@@ -348,25 +420,12 @@ const ClientPortal = {
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Raw Footage Google Drive / Dropbox Link *</label>
-              <input type="url" id="req-footage" class="form-control" placeholder="https://drive.google.com/drive/folders/..." required>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">Ensure folder permissions are set to "Anyone with link can view".</div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Spec Doc / Script Link (Optional)</label>
-              <input type="url" id="req-spec" class="form-control" placeholder="https://docs.google.com/document/d/...">
-            </div>
-          </div>
-
           <div class="form-group">
-            <label class="form-label">Detailed Editing Instructions & Style Notes</label>
-            <textarea id="req-instructions" class="form-control" placeholder="Provide pacing preferences, reference video URLs, required sound effects, branding hex colors, lower-thirds text..."></textarea>
+            <label class="form-label">General Specifications & Detailed Brief</label>
+            <textarea id="req-instructions" class="form-control" placeholder="Provide branding guidelines, color codes, reference URLs, tone of voice, goals..."></textarea>
           </div>
 
-          <!-- Advance Payment Option (Requirement 4) -->
+          <!-- Advance Payment Option -->
           <div style="background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px;margin-bottom:14px">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:0.9rem">
               <input type="checkbox" id="req-advance-toggle" onchange="ClientPortal.toggleAdvanceFields(this.checked)">
@@ -412,6 +471,210 @@ const ClientPortal = {
         </button>
       `
     });
+
+    if (window.lucide) window.lucide.createIcons();
+    this.switchService('VIDEO_EDITING');
+  },
+
+  switchService(serviceCode) {
+    this.activeServiceCode = serviceCode;
+    this.selectedPackageId = null;
+
+    // Update tab styling
+    ['tab-srv-video', 'tab-srv-web', 'tab-srv-thumb', 'tab-srv-smm'].forEach(id => {
+      document.getElementById(id)?.classList.remove('active');
+    });
+
+    if (serviceCode === 'VIDEO_EDITING') document.getElementById('tab-srv-video')?.classList.add('active');
+    else if (serviceCode === 'WEBSITE_DEV') document.getElementById('tab-srv-web')?.classList.add('active');
+    else if (serviceCode === 'THUMBNAIL_DESIGN') document.getElementById('tab-srv-thumb')?.classList.add('active');
+    else if (serviceCode === 'SOCIAL_MEDIA') document.getElementById('tab-srv-smm')?.classList.add('active');
+
+    this.renderPackageSelector();
+    this.renderServiceSpecificFields();
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  renderPackageSelector() {
+    const container = document.getElementById('req-packages-container');
+    if (!container) return;
+
+    const srv = (this.catalogServices || []).find(s => s.code === this.activeServiceCode);
+    const packages = srv && srv.packages ? srv.packages : [];
+
+    if (packages.length === 0) {
+      container.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted)">Custom scope — enter your proposed budget below.</div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <select id="req-package-select" class="form-control" onchange="ClientPortal.onPackageDropdownChange(this.value)">
+        <option value="">-- Choose a predefined package or enter custom budget --</option>
+        ${packages.map(p => {
+          const price = this.selectedCurrency === 'INR' ? `₹${p.base_price_inr}` : `$${p.base_price_usd}`;
+          return `<option value="${p.id}" ${this.selectedPackageId === p.id ? 'selected' : ''}>${p.title} (${price} • ~${p.estimated_delivery_days} days)</option>`;
+        }).join('')}
+      </select>
+    `;
+  },
+
+  onPackageDropdownChange(packageId) {
+    this.selectedPackageId = packageId || null;
+    if (!packageId) return;
+
+    const srv = (this.catalogServices || []).find(s => s.code === this.activeServiceCode);
+    const pkg = srv?.packages?.find(p => p.id === packageId);
+    if (pkg) {
+      const budgetInput = document.getElementById('req-budget');
+      const targetVal = this.selectedCurrency === 'INR' ? pkg.base_price_inr : pkg.base_price_usd;
+      if (budgetInput) {
+        budgetInput.value = targetVal;
+        this.updateBudgetPreview();
+      }
+      const typeInput = document.getElementById('req-type');
+      if (typeInput && !typeInput.value) {
+        typeInput.value = pkg.title;
+      }
+    }
+  },
+
+  renderServiceSpecificFields() {
+    const container = document.getElementById('service-specific-intake-fields');
+    if (!container) return;
+
+    if (this.activeServiceCode === 'WEBSITE_DEV') {
+      container.innerHTML = `
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);margin-bottom:12px;display:flex;align-items:center;gap:6px">
+          <i data-lucide="globe" style="width:16px;height:16px;color:#10b981"></i> Website Development Requirements
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Website Type *</label>
+            <select id="web-type" class="form-control">
+              <option value="SaaS Landing Page">High-Converting SaaS Landing Page</option>
+              <option value="Corporate Multi-Page">Corporate Multi-Page Business Website (3-8 Pages)</option>
+              <option value="E-Commerce Storefront">E-Commerce Storefront / Online Shop</option>
+              <option value="Portfolio / Personal">Portfolio & Creator Website</option>
+              <option value="Website Redesign">Complete UI Redesign & Speed Optimization</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Approximate Page Count</label>
+            <input type="number" id="web-pages" class="form-control" value="1" min="1" max="50">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Figma / Wireframe Prototype URL (Optional)</label>
+            <input type="url" id="web-figma" class="form-control" placeholder="https://figma.com/file/...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Domain Name / Status</label>
+            <input type="text" id="web-domain" class="form-control" placeholder="e.g. mycompany.com (Already registered)">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Preferred Tech Stack</label>
+          <input type="text" id="web-stack" class="form-control" value="React, Tailwind CSS, Node.js" placeholder="e.g. Next.js, React, Tailwind, Shopify, WordPress">
+        </div>
+      `;
+    } else if (this.activeServiceCode === 'THUMBNAIL_DESIGN') {
+      container.innerHTML = `
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);margin-bottom:12px;display:flex;align-items:center;gap:6px">
+          <i data-lucide="image" style="width:16px;height:16px;color:#a855f7"></i> Thumbnail & Graphic Design Requirements
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Thumbnail Type *</label>
+            <select id="thumb-type" class="form-control">
+              <option value="Single YouTube Thumbnail">Single High-CTR YouTube Thumbnail (1280x720)</option>
+              <option value="5x Viral Thumbnail Pack">5x Viral Thumbnail Pack (A/B Test Ready)</option>
+              <option value="Podcast Cover Art">Podcast Cover Art (3000x3000px)</option>
+              <option value="Social Banner / Graphic">Social Media Banner / Stream Cover</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantity</label>
+            <input type="number" id="thumb-quantity" class="form-control" value="1" min="1" max="20">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Main Hook Text / Bold Copy on Thumbnail *</label>
+          <input type="text" id="thumb-hook" class="form-control" placeholder="e.g. $100K MISTAKE! or STOP DOING THIS" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Raw Photos / Cutout Subject Assets Link</label>
+            <input type="url" id="thumb-assets" class="form-control" placeholder="https://drive.google.com/...">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Competitor / Inspiration Reference Link</label>
+            <input type="url" id="thumb-ref" class="form-control" placeholder="https://youtube.com/watch?v=...">
+          </div>
+        </div>
+      `;
+    } else if (this.activeServiceCode === 'SOCIAL_MEDIA') {
+      container.innerHTML = `
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);margin-bottom:12px;display:flex;align-items:center;gap:6px">
+          <i data-lucide="share-2" style="width:16px;height:16px;color:#f59e0b"></i> Social Media Management & Retainer Scope
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Target Social Platforms *</label>
+            <input type="text" id="smm-platforms" class="form-control" value="Instagram, LinkedIn, YouTube" placeholder="e.g. Instagram, LinkedIn, YouTube, TikTok, X">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Monthly Retainer Billing Cycle</label>
+            <select id="smm-billing" class="form-control">
+              <option value="MONTHLY">Monthly Recurring Retainer</option>
+              <option value="QUARTERLY">3-Month Growth Campaign</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Monthly Static / Carousel Posts</label>
+            <input type="number" id="smm-posts" class="form-control" value="12" min="1">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Monthly Short-Form Reels / Shorts</label>
+            <input type="number" id="smm-reels" class="form-control" value="4" min="0">
+          </div>
+        </div>
+      `;
+    } else {
+      // VIDEO_EDITING
+      container.innerHTML = `
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);margin-bottom:12px;display:flex;align-items:center;gap:6px">
+          <i data-lucide="video" style="width:16px;height:16px;color:#3b82f6"></i> Video Production Specifications
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Raw Footage Google Drive / Dropbox Link *</label>
+            <input type="url" id="req-footage" class="form-control" placeholder="https://drive.google.com/drive/folders/..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Aspect Ratio *</label>
+            <select id="video-aspect" class="form-control">
+              <option value="16:9">16:9 (Horizontal YouTube / Landscape)</option>
+              <option value="9:16">9:16 (Vertical Reels / Shorts / TikTok)</option>
+              <option value="1:1">1:1 (Square Feed Post)</option>
+              <option value="4:5">4:5 (Instagram Portrait)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Target Duration</label>
+            <input type="text" id="video-duration" class="form-control" placeholder="e.g. 60 seconds, 8-12 minutes">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Script / Spec Doc Link (Optional)</label>
+            <input type="url" id="req-spec" class="form-control" placeholder="https://docs.google.com/document/d/...">
+          </div>
+        </div>
+      `;
+    }
   },
 
   setCurrency(curr) {
@@ -422,6 +685,7 @@ const ClientPortal = {
     if (symbolEl) symbolEl.textContent = curr === 'INR' ? '₹' : '$';
     const advSymbol = document.getElementById('req-adv-curr-symbol');
     if (advSymbol) advSymbol.textContent = curr === 'INR' ? '₹' : '$';
+    this.renderPackageSelector();
     this.updateBudgetPreview();
   },
 
@@ -432,7 +696,6 @@ const ClientPortal = {
 
   onBudgetInput(input) {
     if (!input) return;
-    // Strip everything except numbers and decimal point
     let val = input.value.replace(/[^0-9.]/g, '');
     const parts = val.split('.');
     if (parts.length > 2) {
@@ -461,7 +724,6 @@ const ClientPortal = {
       this.onBudgetInput(input);
       return;
     }
-    // Prevent ArrowUp / ArrowDown / PageUp / PageDown from scrolling or altering values like a spinner
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.key)) {
       e.preventDefault();
     }
@@ -479,19 +741,100 @@ const ClientPortal = {
 
   async submitRequest() {
     try {
-      const title = document.getElementById('req-title')?.value;
-      const video_type = document.getElementById('req-type')?.value;
-      const deadline = document.getElementById('req-deadline')?.value;
+      const title = document.getElementById('req-title')?.value?.trim();
+      const rawType = document.getElementById('req-type')?.value?.trim();
+      const deadline = document.getElementById('req-deadline')?.value || null;
       const currency = this.selectedCurrency;
       const rawBudget = document.getElementById('req-budget')?.value || '0';
       const client_budget = parseFloat(String(rawBudget).replace(/[^0-9.]/g, '')) || 0;
-      const reference_link = document.getElementById('req-footage')?.value;
-      const spec_doc_url = document.getElementById('req-spec')?.value;
-      const editing_requirements = document.getElementById('req-instructions')?.value;
+      const editing_requirements = document.getElementById('req-instructions')?.value?.trim() || null;
+      const service_code = this.activeServiceCode;
+      const package_id = this.selectedPackageId;
 
-      if (!title || !video_type || !reference_link || client_budget <= 0) {
-        Toast.error('Please complete title, video type, raw footage link, and proposed budget.');
+      if (!title) {
+        Toast.error('Please enter a project title.');
         return;
+      }
+      if (client_budget <= 0) {
+        Toast.error('Please enter a valid proposed budget.');
+        return;
+      }
+
+      let reference_link = null;
+      let spec_doc_url = null;
+      let video_type = rawType;
+      let video_details = null;
+      let website_details = null;
+      let thumbnail_details = null;
+      let smm_details = null;
+
+      if (service_code === 'WEBSITE_DEV') {
+        const webType = document.getElementById('web-type')?.value || 'SaaS Landing Page';
+        const pageCount = parseInt(document.getElementById('web-pages')?.value, 10) || 1;
+        const figmaUrl = document.getElementById('web-figma')?.value?.trim() || null;
+        const domainName = document.getElementById('web-domain')?.value?.trim() || null;
+        const techStack = document.getElementById('web-stack')?.value?.trim() || 'React, Tailwind CSS, Node.js';
+
+        video_type = rawType || webType;
+        reference_link = figmaUrl;
+        website_details = {
+          website_type: webType,
+          page_count: pageCount,
+          tech_stack: techStack,
+          figma_url: figmaUrl,
+          domain_name: domainName
+        };
+      } else if (service_code === 'THUMBNAIL_DESIGN') {
+        const thumbType = document.getElementById('thumb-type')?.value || 'Single YouTube Thumbnail';
+        const quantity = parseInt(document.getElementById('thumb-quantity')?.value, 10) || 1;
+        const hookText = document.getElementById('thumb-hook')?.value?.trim() || title;
+        const assetsUrl = document.getElementById('thumb-assets')?.value?.trim() || null;
+        const refUrl = document.getElementById('thumb-ref')?.value?.trim() || null;
+
+        video_type = rawType || thumbType;
+        reference_link = assetsUrl || refUrl;
+        spec_doc_url = refUrl;
+        thumbnail_details = {
+          thumbnail_type: thumbType,
+          quantity: quantity,
+          title_hook_text: hookText,
+          source_assets_url: assetsUrl,
+          brand_guidelines_url: refUrl
+        };
+      } else if (service_code === 'SOCIAL_MEDIA') {
+        const platforms = document.getElementById('smm-platforms')?.value?.trim() || 'Instagram, LinkedIn, YouTube';
+        const billing = document.getElementById('smm-billing')?.value || 'MONTHLY';
+        const posts = parseInt(document.getElementById('smm-posts')?.value, 10) || 12;
+        const reels = parseInt(document.getElementById('smm-reels')?.value, 10) || 4;
+
+        video_type = rawType || `Social Media (${platforms})`;
+        smm_details = {
+          target_platforms: platforms,
+          billing_interval: billing,
+          quota_static_posts: posts,
+          quota_video_reels: reels
+        };
+      } else {
+        // VIDEO_EDITING
+        const footage = document.getElementById('req-footage')?.value?.trim();
+        const spec = document.getElementById('req-spec')?.value?.trim() || null;
+        const aspect = document.getElementById('video-aspect')?.value || '16:9';
+        const duration = document.getElementById('video-duration')?.value?.trim() || '60 seconds';
+
+        if (!footage) {
+          Toast.error('Please provide your raw footage Google Drive / Dropbox link.');
+          return;
+        }
+
+        reference_link = footage;
+        spec_doc_url = spec;
+        video_type = rawType || 'YouTube Video Production';
+        video_details = {
+          aspect_ratio: aspect,
+          target_duration: duration,
+          raw_footage_url: footage,
+          captions_required: 1
+        };
       }
 
       // Check advance payment toggle
@@ -519,12 +862,18 @@ const ClientPortal = {
       await API.post('/projects', {
         title,
         video_type,
+        service_code,
+        package_id,
         deadline,
         currency,
         client_budget,
         reference_link,
         spec_doc_url,
         editing_requirements,
+        video_details,
+        website_details,
+        thumbnail_details,
+        smm_details,
         advance_payment
       });
 
@@ -534,6 +883,141 @@ const ClientPortal = {
     } catch (err) {
       console.error(err);
       Toast.error(err.message || 'Failed to submit project request.');
+    }
+  },
+
+  // ==========================================
+  // INVOICE & SMM CALENDAR MODALS
+  // ==========================================
+  async openInvoice(projectId) {
+    try {
+      const res = await API.get('/invoices');
+      const inv = (res.invoices || []).find(i => i.project_id === projectId);
+      if (inv) {
+        window.open(`/api/invoices/${inv.id}/download`, '_blank');
+      } else {
+        const genRes = await API.post('/invoices/generate', { project_id: projectId });
+        if (genRes && genRes.invoiceId) {
+          window.open(`/api/invoices/${genRes.invoiceId}/download`, '_blank');
+        } else {
+          Toast.info('Invoice is being generated by agency accounting.');
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      Toast.error('Could not load invoice.');
+    }
+  },
+
+  async openCalendarModal(projectId) {
+    try {
+      const cRes = await API.get('/smm/contracts');
+      const contract = (cRes.contracts || []).find(c => c.project_id === projectId);
+      if (!contract) {
+        Toast.info('No active social media contract found for this project.');
+        return;
+      }
+
+      const detRes = await API.get(`/smm/contracts/${contract.id}`);
+      const calendars = detRes.calendars || [];
+      if (calendars.length === 0) {
+        Toast.info('Content calendar is currently in planning phase.');
+        return;
+      }
+
+      const activeCal = calendars[0];
+      const calData = await API.get(`/smm/calendars/${activeCal.id}`);
+      const items = calData.items || [];
+
+      Modal.open({
+        title: `Content Calendar — Month ${activeCal.month}/${activeCal.year}`,
+        size: 'lg',
+        bodyHtml: `
+          <div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <div style="font-weight:700;color:var(--text-primary);font-size:1.05rem">${contract.project_title}</div>
+              <div style="font-size:0.8rem;color:var(--text-secondary)">Platforms: ${contract.target_platforms}</div>
+            </div>
+            <div style="display:flex;gap:12px;font-size:0.8rem;font-weight:600">
+              <span class="badge badge-success">${activeCal.approved_items || 0} Approved</span>
+              <span class="badge badge-warning">${activeCal.pending_review_items || 0} In Review</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;max-height:550px;overflow-y:auto;padding-right:6px">
+            ${items.length === 0 ? `
+              <div style="text-align:center;padding:32px;color:var(--text-muted)">
+                <i data-lucide="calendar" style="width:36px;height:36px;margin-bottom:8px"></i>
+                <p>Team is drafting posts for this calendar. Check back soon!</p>
+              </div>
+            ` : items.map(it => `
+              <div style="border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px;background:var(--bg-tertiary)">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <span class="badge badge-primary" style="font-size:0.75rem">${it.platform}</span>
+                      <strong style="color:var(--text-primary)">${it.title}</strong>
+                      <span style="font-size:0.75rem;color:var(--text-muted)">(${it.post_type})</span>
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">
+                      Scheduled: <strong>${new Date(it.scheduled_date).toLocaleDateString()}</strong>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="badge ${it.status === 'APPROVED' ? 'badge-success' : it.status === 'PUBLISHED' ? 'badge-info' : 'badge-warning'}">${it.status}</span>
+                  </div>
+                </div>
+
+                ${it.caption ? `<div style="font-size:0.85rem;color:var(--text-primary);background:var(--bg-card);padding:10px;border-radius:var(--radius-sm);margin-bottom:8px;white-space:pre-wrap">${it.caption}</div>` : ''}
+                ${it.hashtags ? `<div style="font-size:0.8rem;color:var(--accent-primary);margin-bottom:8px">${it.hashtags}</div>` : ''}
+                
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                  <div>
+                    ${it.media_asset_url ? `<a href="${it.media_asset_url}" target="_blank" class="btn btn-sm btn-outline"><i data-lucide="external-link" style="width:12px;height:12px"></i> View Asset Proof</a>` : '<span style="font-size:0.75rem;color:var(--text-muted)">No media attached</span>'}
+                  </div>
+                  ${it.status === 'CLIENT_REVIEW' || it.status === 'DRAFT' ? `
+                    <div style="display:flex;gap:6px">
+                      <button class="btn btn-sm btn-outline" style="color:var(--accent-danger)" onclick="ClientPortal.requestPostRevision('${it.id}')">Request Change</button>
+                      <button class="btn btn-sm btn-success" onclick="ClientPortal.approvePost('${it.id}', '${projectId}')">Approve Post</button>
+                    </div>
+                  ` : it.status === 'APPROVED' ? `
+                    <span style="font-size:0.75rem;color:var(--accent-success);font-weight:700">✓ Approved by you</span>
+                  ` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `,
+        footerHtml: `<button class="btn btn-secondary" onclick="Modal.close()">Close</button>`
+      });
+      if (window.lucide) window.lucide.createIcons();
+    } catch (err) {
+      console.error(err);
+      Toast.error('Could not load content calendar.');
+    }
+  },
+
+  async approvePost(itemId, projectId) {
+    try {
+      await API.patch(`/smm/items/${itemId}/status`, { status: 'APPROVED' });
+      Toast.success('Content post approved!');
+      this.openCalendarModal(projectId);
+    } catch (err) {
+      console.error(err);
+      Toast.error(err.message || 'Failed to approve post.');
+    }
+  },
+
+  async requestPostRevision(itemId) {
+    const feedback = prompt('Please enter your revision feedback / change request for this post:');
+    if (!feedback || !feedback.trim()) return;
+    try {
+      await API.post(`/smm/items/${itemId}/feedback`, { feedback });
+      Toast.success('Revision request sent to the creative team.');
+      Modal.close();
+    } catch (err) {
+      console.error(err);
+      Toast.error(err.message || 'Failed to submit feedback.');
     }
   },
 
